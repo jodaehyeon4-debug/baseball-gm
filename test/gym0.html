@@ -1,0 +1,2 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"three":"../gym/three/three.module.js"}}</script><body style="margin:0"><canvas id=c></canvas><script type=module>
+import * as M from '../gym/src/room.js'; window.M=M; try{ window.R=await M.Room.create({canvas:c,base:'../gym/assets/'}); R.size(960,540); window.ok=1;}catch(e){console.error(e.stack);window.ok=2}</script>

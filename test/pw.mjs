@@ -1,0 +1,11 @@
+import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; import os from 'os';
+const { chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'); const R = path.join(os.homedir(), 'gm'), F = path.join(os.homedir(), 'fonts');
+const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', txt: 'text/plain', webp: 'image/webp' }; const sv = http.createServer((q, s) => { const f = path.join(R, decodeURI(q.url.split('?')[0]) === '/' ? 'index.html' : decodeURI(q.url.split('?')[0])); if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); s.end(fs.readFileSync(f)); }).listen(0);
+export const url = `http://localhost:${sv.address().port}/`;
+export async function open(w = 1366, h = 768) {
+  const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: w, height: h } }); const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message + ' ' + (e.stack || '').split('\n')[1])); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  const pre = fs.readdirSync(F).find(x => x.startsWith('x_pret')), bar = fs.readdirSync(F).find(x => x.startsWith('x_font'));
+  await p.route('**/pretendard@1.3.9/**', r => { const f = path.join(F, pre, 'package', r.request().url().split('pretendard@1.3.9/')[1].split('?')[0]); r.fulfill({ path: f, contentType: f.endsWith('css') ? 'text/css' : 'font/woff2', headers: { 'access-control-allow-origin': '*' } }); });
+  await p.route('**/fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: [600, 700].map(w => `@font-face{font-family:"Barlow Condensed";font-weight:${w};src:url(https://fonts.gstatic.com/${w}.woff2)}`).join('') })); await p.route('**/fonts.gstatic.com/**', r => r.fulfill({ path: path.join(F, bar, 'package/files', `barlow-condensed-latin-${r.request().url().match(/(\d+)\.woff2/)[1]}-normal.woff2`), headers: { 'access-control-allow-origin': '*' } }));
+  await p.goto(url); await p.waitForTimeout(700); return { b, p, errs, shot: n => p.screenshot({ path: `${os.homedir()}/gm/test/out/${n}.jpg`, type: 'jpeg', quality: 80 }), act: (a, v) => p.evaluate(([a, v]) => G.ui.act[a](v ?? ''), [a, v]), done: async () => { await b.close(); sv.close(); } };
+}
