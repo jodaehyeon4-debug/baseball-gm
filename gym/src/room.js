@@ -18,10 +18,49 @@ export const w3 = (p) => V(p[0], p[2], -p[1]);
 export const TYPE = { ff: 'four', si: 'two', fc: 'cutter', sl: 'slider', sw: 'sweeper', cu: 'curve', ch: 'change', fs: 'fork' };
 const spinFor = (type, left, k = 0) => left ? (v) => { const s = spinVector(type, [v[1], v[0], v[2]], k); return [-s[1], -s[0], -s[2]]; } : (v) => spinVector(type, v, k);
 
+// 동작 자료마다의 바탕: 공을 놓을 때의 팔 각도, 다리를 가장 높이 들었을 때의 발 높이 / 앞발이 떠서 닿기까지의 때와 자리
+const PB = { Pitch_Sub: [-33, 0.66], Pitch_Side: [0, 0.66], Pitch_A: [17, 0.8], Pitch_B: [38, 0.82], Pitch_C: [42, 0.55], Pitch_Over: [48, 0.86] };
+const FB = { Swing_A: [0.55, 1.42, 0.37, -0.01, 0.66, -0.11, 1.36], Swing_B: [0.35, 0.82, 0.37, 0.04, 0.65, 0.08, 1.26], Swing_C: [0.50, 1.22, 0.23, 0.07, 0.64, -0.12, 1.2], Swing_Low: [0.55, 1.42, 0.31, 0, 0.48, -0.10, 1.42] };
+export const pitchClip = (aa) => { let b = 'Pitch_C', e = 1e9; for (const k in PB) { const d = Math.abs(PB[k][0] - aa); if (d < e) { e = d; b = k; } } return b; };
+const bump = (u) => (u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** 1.4);
+
 // 아쉬운 폼을 몸에 얹는 선수. bad: { 이름: 0~1 }. 몸 좌표는 x 왼쪽, −y 앞, z 위
 class Trainee extends Actor {
+  // 팔이나 다리의 끝을 옮김. f: 지금 자리를 받아 새 자리로 바꾸는 셈
+  limbTo(c, leg, f, q = null) { const s = this.a.solver, I = this.I, [u, w, l, e] = leg ? ['thigh_', 'thigh_tw_', 'shin_', 'foot_'] : ['uparm_', 'uparm_tw_', 'fore_', 'hand_'], H = I[e + c], p = s.pos(H, V()), r = s.quat(H, new THREE.Quaternion()), pole = s.bend(I[u + c], I[l + c], H, V()); if (q) r.premultiply(q); f(p); s.ik(this.P, I[u + c], I[w + c], I[l + c], H, p, pole, 1, r); }
+  // 선수마다의 고유한 폼(js/form.js의 G.sty)을 바탕 동작 위에 얹음
+  style(m, t, name, dt) {
+    const S = this.sty, s = this.a.solver, P = this.P, I = this.I, turn = (b, ax, a) => { if (Math.abs(a) > 1e-4) s.turn(P, I[b], qa.setFromAxisAngle(ax, a)); };
+    if (m.release) {
+      const k = m.knee, r = m.release, [a0, f0] = PB[name] || PB.Pitch_C, d = clamp((S.aa - a0) * Math.PI / 180, -0.5, 0.5) * win(t, r - 0.42, r - 0.1, r + 0.06, r + 0.32);
+      turn('spine1', AY, d * 0.42); turn('neck', AY, -d * 0.3); turn('uparm_r', AY, d * 0.62);
+      const pk = 0.44 + 0.52 * S.lk, up = win(t, k - 0.5, k - 0.1, k + 0.1, k + 0.42) * (pk / f0 - 1), cf = -0.20 * S.cf * ss(t, k + 0.12, r - 0.26) * (1 - ss(t, r + 0.02, r + 0.3)), fw = -0.07 * S.st * ss(t, k + 0.15, r - 0.26) * (1 - ss(t, r, r + 0.25));
+      if (Math.abs(up) + Math.abs(cf) + Math.abs(fw) > 0.002) this.limbTo('l', 1, (p) => { p.z += Math.max(0, p.z - 0.08) * up; p.x += cf; p.y += fw; });
+      const h = (S.gl - 0.5) * 0.26 * (1 - ss(t, k - 0.05, k + 0.22)) + (S.wu ? 0.50 * win(t, k * 0.12, k * 0.5, k * 0.62, k * 1.0) : 0);
+      if (Math.abs(h) > 0.002) for (const c of ['l', 'r']) this.limbTo(c, 0, (p) => { p.z += h; p.y -= 0.12 * Math.max(0, h); });
+      return;
+    }
+    const c = m.contact, l = m.launch, F = FB[name] || FB.Swing_A; if (this.hs > 0 && this.act) this.hs = Math.max(0, this.hs - dt * 7);
+    const st = Math.max(1 - ss(t, l - 0.42, l - 0.08), ss(this.hs || 0, 0, 1)), e0 = F[1], s0 = F[0];
+    // 앞발: 서는 자리와 발 박자
+    if (st > 0.001 || t < e0 + 0.1) {
+      const kk = S.kk, u = clamp((t - s0) / (e0 - s0), 0, 1), px = F[2] + (S.wd - 0.5) * 0.14, py = F[3] + 0.20 * S.op, X = F[4], Y = F[5]; let x, y, z;
+      if (kk === 'no') { x = X - 0.03; y = Y + (py - Y) * 0.6 * (1 - ss(u, 0.1, 0.9)); z = 0.045 * bump(u); }
+      else if (kk === 'tap') { const v = 0.46, a = ss(u, 0, v), b = ss(u, v + 0.04, 1); x = px - 0.15 * a + (X - px + 0.15) * b; y = py + (Y - py) * b; z = 0.13 * bump(u / v) + 0.08 * bump((u - v - 0.04) / (0.96 - v)); }
+      else { const a = ss(u, 0, 0.46), b = ss(u, 0.5, 1); x = px - (0.10 + 0.08 * S.kh) * a + (X - px + 0.10 + 0.08 * S.kh) * b; y = py + (Y - py) * b; z = (0.24 + 0.34 * S.kh) * bump(u ** 0.9); }
+      const w = this.hs > 0 && this.act ? st : 1 - ss(t, e0 - 0.02, e0 + 0.1);
+      // 몸을 낮추거나 세움
+      const dn = -0.13 * (S.cr - 0.42) * st; if (Math.abs(dn) > 0.002) { const L = ['l', 'r'].map((q) => [q, s.pos(I['foot_' + q], V())]); P.p[2] += dn; s.fk(P); for (const [q, g] of L) this.limbTo(q, 1, (p) => p.copy(g)); }
+      if (w > 0.001) this.limbTo('l', 1, (p) => { p.lerp(V(x, y, 0.108 + z), w); });
+    }
+    turn('spine1', AX, 0.42 * (S.cr - 0.42) * st); turn('spine1', AZ, 0.30 * S.op * st); turn('neck', AX, -0.26 * (S.cr - 0.42) * st);
+    // 두 손의 높이와 방망이를 눕힌 정도. 친 다음에는 올려 치는 각만큼 손이 높이 돌아감
+    const H = I.hand_l, h0 = clamp(1.16 + 0.40 * S.hh - F[6], -0.24, 0.3) * st + clamp((S.at - 10) * 0.018, -0.16, 0.2) * ss(t, c + 0.03, c + 0.2), g = (S.wg - 0.85) * 0.62 * st, bk = Math.min(0, h0) * 0.45;
+    if (Math.abs(h0) + Math.abs(g) > 0.003) { const o = s.pos(H, V()), q = new THREE.Quaternion().setFromAxisAngle(AY, g), R = s.pos(I.hand_r, V()).sub(o).applyQuaternion(q).add(o); this.limbTo('l', 0, (p) => { p.z += h0; p.x += bk; }, q); this.limbTo('r', 0, (p) => { p.copy(R); p.z += h0; p.x += bk; }, q); }
+    if (S.of) { const w = ss(t, c + 0.1, c + 0.32); if (w > 0.001) this.limbTo('r', 0, (p) => { p.x += 0.10 * w; p.y -= 0.22 * w; p.z -= 0.38 * w; }); }
+  }
   overlay(dt) {
-    super.overlay(dt); const B = this.bad || {}, A = this.act; if (!A) return; const s = this.a.solver, P = this.P, I = this.I, m = MOVE[A.name], t = A.t, turn = (b, ax, a) => { if (Math.abs(a) > 1e-4) s.turn(P, I[b], qa.setFromAxisAngle(ax, a)); };
+    super.overlay(dt); const B = this.bad || {}, A = this.act; if (!A) { if (this.sty && this.m0) { this.hs = 1; this.style(this.m0, 0, this.n0, dt); } return; } const s = this.a.solver, P = this.P, I = this.I, m = MOVE[A.name], t = A.t, turn = (b, ax, a) => { if (Math.abs(a) > 1e-4) s.turn(P, I[b], qa.setFromAxisAngle(ax, a)); }; if (this.sty) this.style(m, t, A.name, dt);
     if (m.release) {
       const k = m.knee, r = m.release;
       if (B.bal) { const w = B.bal * win(t, k - 0.42, k - 0.02, k + 0.12, k + 0.42); turn('spine1', AX, -0.30 * w); turn('spine2', AY, 0.12 * w); }
@@ -74,12 +113,12 @@ export class Room {
   setup(o) {
     for (const k in this.pool) this.pool[k].show(false); this.clear(); this.o = o; const pit = o.kind === 'pit', m = this.m = MOVE[o.clip], out = pit ? 'pitcher' : 'batter';
     const put = (a) => { a.setLeft(!!o.left); if (pit) { const [x, y] = uv(18.36, 0); a.place(x, y, yawOf(...uv(-1, 0))); a.h = groundH(x, y); } else { const yaw = yawOf(...uv(0, o.left ? -1 : 1)); a.place(0, 0, yaw); const g = a.at([m.bat[0], m.bat[1], 0]), q = uv(0.30, 0); a.place(q[0] - g[0], q[1] - g[1], yaw); } a.play(o.clip, { hold: true, root: false, blend: 0 }); a.act.led = true; return a; };
-    this.a = put(this.actor(out, out, o.look)); this.a.bad = o.bad || null; this.a.a.fade(1); this.g = null; this.put = put; this.dur = m.dur; this.key = pit ? m.release : m.contact;
+    this.a = this.actor(out, out, o.look); this.a.sty = o.sty || null; this.a.m0 = m; this.a.n0 = o.clip; this.a.hs = 0; put(this.a); this.a.bad = o.bad || null; this.a.a.fade(1); this.g = null; this.put = put; this.dur = m.dur; this.key = pit ? m.release : m.contact;
     this.track = this.bake(this.a); this.seek(0); return this;
   }
   setBad(b) { this.a.bad = b; this.o.bad = b; this.track = this.bake(this.a); this.seek(this.t); }
   // 좋은 폼을 옅게 겹쳐 보임
-  ghost(v, bad = null) { if (!v) { this.g?.show(false); this.g = null; return; } const pit = this.o.kind === 'pit', out = pit ? 'pitcher' : 'batter'; this.g = this.put(this.actor('g' + out, out, { ...this.o.look, team: { ...this.o.look.team, ...(bad ? { main: '#ff6a4d', accent: '#ff6a4d', jersey: '#ffb3a3', pants: '#ffb3a3' } : { main: '#2fd08a', accent: '#2fd08a', jersey: '#8af0c2', pants: '#8af0c2' }) } })); this.g.bad = bad; this.g.a.fade(0.4); for (const k in this.g.a.mats) { const m = this.g.a.mats[k]; m.polygonOffset = true; m.polygonOffsetFactor = 3; m.polygonOffsetUnits = 60; } this.seek(this.t); }
+  ghost(v, bad = null, sty = null) { this.gsty = sty; if (!v) { this.g?.show(false); this.g = null; return; } const pit = this.o.kind === 'pit', out = pit ? 'pitcher' : 'batter'; this.g = this.put(this.actor('g' + out, out, { ...this.o.look, team: { ...this.o.look.team, ...(bad ? { main: '#ff6a4d', accent: '#ff6a4d', jersey: '#ffb3a3', pants: '#ffb3a3' } : { main: '#2fd08a', accent: '#2fd08a', jersey: '#8af0c2', pants: '#8af0c2' }) } })); this.g.bad = bad; this.g.sty = this.gsty || this.o.sty || null; this.g.a.fade(0.4); for (const k in this.g.a.mats) { const m = this.g.a.mats[k]; m.polygonOffset = true; m.polygonOffsetFactor = 3; m.polygonOffsetUnits = 60; } this.seek(this.t); }
   pose(a, t) { a.act.t = t; a.first = true; a.update(0, null); }
   tip() { // 방망이 끝: 방망이가 붙은 왼손 기준 자리
     if (this.tipL) return this.tipL; const D = this.a.a.def, g = merge(['bat'], 0, 0), P = g.attributes.position, i = D.ix.hand_l, q = new THREE.Quaternion().fromArray(D.rest, i * 4).invert(), h = V().fromArray(D.head, i * 3), v = V(); let best = V(); for (let k = 0; k < P.count; k++) { v.fromBufferAttribute(P, k).sub(h).applyQuaternion(q); if (v.lengthSq() > best.lengthSq()) best = v.clone(); } return (this.tipL = best);
@@ -93,9 +132,13 @@ export class Room {
   // 그때 방망이의 잘 맞는 자리
   sweetAt(a, t) { this.pose(a, t); a.root.updateMatrixWorld(true); const h = this.pt(a, 'hand_l', V(0, 0.08, 0.03)), e = this.pt(a, 'hand_l', this.tip()); return h.map((v, i) => v + (e[i] - v) * 0.82); }
   // 노림수 연습: 마운드의 투수. tr: 투수 동작의 초
-  foe(look, left) { const a = this.actor('pitcher', 'pitcher', look), [x, y] = uv(18.36, 0); a.setLeft(!!left); a.place(x, y, yawOf(...uv(-1, 0))); a.h = groundH(x, y); a.bad = null; a.play('Pitch_C', { hold: true, root: false, blend: 0 }); a.act.led = true; const m = MOVE.Pitch_C; this.pose(a, m.release); a.root.updateMatrixWorld(true); this.foeRel = a.handBall(); this.pose(a, 0); this.f = a; return a; }
-  still() { const a = this.a, c = this.o.clip.slice(6); a.act = null; a.base('Stance_' + c); a.first = true; a.update(0.016, null); }
+  foe(look, left, sty = null) { const cl = sty ? pitchClip(sty.aa) : 'Pitch_C', a = this.actor('pitcher', 'pitcher', look), [x, y] = uv(18.36, 0); a.setLeft(!!left); a.place(x, y, yawOf(...uv(-1, 0))); a.h = groundH(x, y); a.bad = null; a.sty = sty; a.play(cl, { hold: true, root: false, blend: 0 }); a.act.led = true; const m = this.fm = MOVE[cl]; this.pose(a, m.release); a.root.updateMatrixWorld(true); this.foeRel = a.handBall(); this.pose(a, 0); this.f = a; return a; }
+  // 투수로 설 때 맞은편의 타자
+  rival(look, left, clip, sty) { const a = this.actor('batter', 'batter', look), m = this.rm = MOVE[clip], yaw = yawOf(...uv(0, left ? -1 : 1)); a.setLeft(!!left); a.h = 0; a.place(0, 0, yaw); const g = a.at([m.bat[0], m.bat[1], 0]), q = uv(0.30, 0); a.place(q[0] - g[0], q[1] - g[1], yaw); a.bad = null; a.sty = sty; a.m0 = m; a.n0 = clip; a.hs = 0; a.a.fade(1); a.play(clip, { hold: true, root: false, blend: 0 }); a.act.led = true; this.pose(a, 0); this.f = a; return a; }
+  still() { const a = this.a, c = this.o.clip.slice(6); a.act = null; a.hs = 1; a.base('Stance_' + c); a.first = true; a.update(0.016, null); }
   swing() { const a = this.a; a.play(this.o.clip, { hold: true, root: false, blend: 0.12, from: this.m.launch - 0.02 }); a.act.led = true; }
+  // 선수마다 다른 박자. 1이 보통 빠르기
+  pace(t) { const S = this.o.sty; if (!S) return 1; if (this.o.kind === 'pit') { const k = this.m.knee, e = this.m.release - 0.35; if (S.tp === 'slow') return t < e ? 0.68 : 1; if (S.tp === 'quick') return t < e ? 1.5 : 1; if (S.tp === 'stop') return t > k - 0.03 && t < k + 0.05 ? 0.12 : 1; return 1; } return S.kk === 'no' && t < this.m.launch - 0.5 ? 1.5 : 1; }
   seek(t) { this.t = clamp(t, 0, this.dur); this.pose(this.a, this.t); if (this.g) this.pose(this.g, this.t); this.paint(); }
   // 공이 지금 어디 있나
   ballAt(t) { const o = this.o; if (o.kind === 'pit') { if (t <= this.m.release) return this.a.handBall(); const f = this.fly; if (!f) return null; const s = t - this.m.release; return s > f.T + 0.05 ? (f.rest || null) : (({ x, y, h }) => [x, y, h])(sampleAt(f.tr, s)); } const f = this.fly; if (!f) return null; const s = t - f.at; if (s < -f.T) return null; if (s <= 0 || !f.hit) { const q = sampleAt(f.tr, s + f.T); return s > 0.09 ? null : [q.x, q.y, q.h]; } const q = sampleAt(f.hit, s); return [q.x, q.y, q.h]; }

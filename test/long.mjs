@@ -1,4 +1,4 @@
-import load from './load.mjs'; const G = load(['core','players','game','league','office','story']);
+import load from './load.mjs'; const G = load(['core','players','game','league','office','story','staff']);
 const Y=+process.argv[2]||12, t0=Date.now(); const L=G.newLeague({seed:+process.argv[3]||5,me:0,len:60,mode:process.argv[4]||'mg'}); G.mkDraft(L);
 for(let y=0;y<Y;y++){ while(L.phase==='season')G.simDay(L); while(L.phase==='post')G.simPost(L); const g=G.lgAvg(L,L.yr),h=L.hist.at(-1);
  const ps=Object.values(L.P).filter(p=>p.tid>=0); const reg=ps.filter(p=>p.lv===1); const m=k=>{const a=reg.filter(p=>p.r[k]!=null);return (a.reduce((x,p)=>x+p.r[k],0)/a.length).toFixed(0)};

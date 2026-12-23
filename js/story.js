@@ -25,5 +25,5 @@
   G.choose = (L, m, i) => { const e = G.EV[m.ev], c = e.ch[i], p = m.pid ? L.P[m.pid] : null; if (m.pid && (!p || p.tid !== L.me)) { m.done = 1; m.ans = '이미 팀을 떠난 선수예요.'; return; } c[2](L, p); m.done = 1; m.pk = c[0]; m.ans = c[1]; };
   // 저장과 불러오기
   G.dump = (L) => JSON.stringify({ ...L, rng: L.rng.s, names: 0 });
-  G.load = (s) => { const L = JSON.parse(s); L.rng = new G.Rng(L.rng); L.names = new Set(Object.values(L.P).map(p => p.nm)); return L; };
+  G.load = (s) => { const L = JSON.parse(s); L.rng = new G.Rng(L.rng); L.names = new Set(Object.values(L.P).map(p => p.nm)); if (G.fixL) G.fixL(L); L.names = new Set(Object.values(L.P).map(p => p.nm)); return L; };
 }

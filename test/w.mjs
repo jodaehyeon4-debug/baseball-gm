@@ -3,7 +3,7 @@ const ov = async n => { const d = await p.evaluate(() => { const v = document.qu
 const L = f => p.evaluate(f); const clk = async s => { await p.click(s, { timeout: 4000 }); await p.waitForTimeout(40); };
 await clk('[data-a=newgame]'); await ov('new'); await clk(`[data-v="mode:${mode}"]`); await clk('[data-v="len:30"]'); await shot('new'); await clk('[data-a=start]'); await p.waitForTimeout(300);
 for (let i = 0; i < 2; i++) await act('adv', '6'); 
-for (const v of ['home', 'team', 'line', 'cal', 'stat', ...(mode === 'gm' ? ['trade', 'grow', 'money'] : ['grow']), 'mail', 'set']) { await act('go', v); await p.waitForTimeout(60); await ov(v); if (+w < 1300 || mode === 'mg') await shot(v); const tabs = await p.$$eval('#view [data-a=tab]', e => e.map(b => b.dataset.v)); for (const t of tabs) { await act('tab', t); await p.waitForTimeout(30); await ov(v + t); } }
+for (const v of ['home', 'team', 'line', 'cal', 'stat', ...(mode === 'gm' ? ['trade', 'grow', 'money'] : ['grow']), 'mail', 'set', 'lab', 'ops']) { await act('go', v); await p.waitForTimeout(60); await ov(v); if (+w < 1300 || mode === 'mg') await shot(v); const tabs = await p.$$eval('#view [data-a=tab]', e => e.map(b => b.dataset.v)); for (const t of tabs) { await act('tab', t); await p.waitForTimeout(30); await ov(v + t); } }
 // 이벤트 고르기
 for (const id of await L(() => G.ui.L.mail.filter(m => m.k === 'ev' && !m.done).map(m => m.id))) { await act('mail', String(id)); await shot('ev'); await clk('#modal [data-a=ev], [data-a=ev]'); await act('close'); }
 // 라인업

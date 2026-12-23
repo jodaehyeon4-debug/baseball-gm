@@ -14,7 +14,7 @@
   G.fairPay = (L, p) => { const w = G.warOf(L, p), m = G.mkt(w); if (p.fo) return Math.max(4, m * .95); if (p.sv < G.YSV) return Math.max(.3, m * (.16 + .13 * p.sv)); return Math.max(.4, m * (p.age > 34 ? .8 : 1)); };
   G.payroll = (L, t) => sum(t.ros, i => L.P[i].ct.s);
   G.invCost = (t) => sum(Object.values(t.inv), v => [0, 2, 4, 7, 11, 16][v]);
-  G.room = (L, t) => t.bud - G.payroll(L, t) - G.invCost(t);
+  G.room = (L, t) => t.bud - G.payroll(L, t) - G.invCost(t) - (G.stCost ? G.stCost(L, t) : 0);
 
   G.newLeague = (o) => {
     const L = { v: 1, seed: o.seed >>> 0, yr: o.yr || 2027, day: 0, phase: 'season', me: o.me, set: { len: o.len || 60, mode: o.mode || 'gm', open: 0, dh: 1 }, nid: 1, P: {}, fa: [], names: new Set(), base: { ...G.BASE0 }, mail: [], news: [], hist: [], rec: {}, log: [], hof: [], opt: { lu: 1, ros: 1, pit: 1 }, gm: o.gm || '단장' };
@@ -30,8 +30,8 @@
     for (let i = 0; i < 26; i++) { const p = G.mkPlayer(L, r, { pos: r.pick(['SP', 'RP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']), age: r.i(25, 35), q: -5 }); p.sv = clamp(p.age - 22, 0, 12); L.fa.push(p.id); p.ct = { y: 0, s: 0 }; }
     for (const t of L.teams) { G.autoRoster(L, t); }
     G.rebase(L);
-    for (const t of L.teams) { t.bud = Math.round(112 + 48 * t.mkt + r.n(0, 3)); const f = clamp((t.bud - G.invCost(t) - r.i(5, 13)) / G.payroll(L, t), .6, 1.6); for (const p of G.ros(L, t)) p.ct.s = Math.max(.3, +(p.ct.s * f).toFixed(2)); G.setPlan(L, t); G.autoRoster(L, t); }
-    G.newSeason(L, true);
+    for (const t of L.teams) { t.bud = Math.round(117 + 48 * t.mkt + r.n(0, 3)); const f = clamp((t.bud - G.invCost(t) - r.i(9, 17)) / G.payroll(L, t), .6, 1.6); for (const p of G.ros(L, t)) p.ct.s = Math.max(.3, +(p.ct.s * f).toFixed(2)); G.setPlan(L, t); G.autoRoster(L, t); }
+    if (G.fixL) G.fixL(L); G.newSeason(L, true);
     return L;
   };
   // 그해 1군 주전들의 평균 능력을 기준(50)으로 삼아 기록이 해마다 흔들리지 않게 함
@@ -119,8 +119,8 @@
     L.sched = []; for (let c = 0; c < L.set.len / 15; c++) for (const g of rounds) for (let s = 0; s < 3; s++) L.sched.push(g.map(([a, h]) => c % 2 ? [h, a] : [a, h]));
     L.day = 0; L.gd = 0; L.phase = 'season'; L.res = []; L.post = null; L.log = []; L.stand = [];
     for (const t of L.teams) { Object.assign(t, { w: 0, l: 0, d: 0, rs: 0, ra: 0, l10: [], hw: 0, hl: 0, stk: 0, ri: 0, rev: 0, att: 0, hg: 0, h2h: [0, 0, 0, 0, 0, 0] }); }
-    for (const id in L.P) { const p = L.P[id]; p.fat = 0; p.ls = -9; if (p.tid >= 0) p.st[L.yr] = { t: p.tid }; p.d0 = null; }
-    G.rebase(L); for (const t of L.teams) { G.setPlan(L, t); G.fixTeam(L, t); if (!G.hum(L, t.id)) G.autoRoster(L, t); G.goal(L, t); }
+    for (const id in L.P) { const p = L.P[id]; p.fat = 0; p.ls = -9; p.bl = undefined; { const o = p.st[L.yr - 2]; if (o) { delete o.x; delete o.y; } } if (p.tid >= 0) p.st[L.yr] = { t: p.tid }; p.d0 = null; }
+    G.rebase(L); for (const t of L.teams) { G.setPlan(L, t); G.fixTeam(L, t); if (!G.hum(L, t.id)) G.autoRoster(L, t); G.goal(L, t); } if (G.aiAp) G.aiAp(L);
   };
   G.goal = (L, t) => { const rank = L.teams.slice().sort(by(x => G.power(L, x))).indexOf(t) + 1; t.goal = rank <= 1 ? 2 : rank <= 3 ? 3 : rank <= 4 ? 4 : 5; };
   // 경기일 번호를 달력 날짜로
@@ -142,8 +142,10 @@
     }
     for (const id in g.fbox) { const p = L.P[id], s = post ? p.st[yr] : G.st(p, yr); const f = s.f = s.f || { po: 0, a: 0, e: 0, dr: 0 }; for (const k in f) f[k] += g.fbox[id][k]; }
     for (const [i, s] of g.s.entries()) { for (const x of s.ord) if (x.pos !== 'DH' && L.P[x.id].pl) { const pl = L.P[x.id].pl; pl[x.pos] = Math.min(100, (pl[x.pos] ?? 5) + 60 / L.set.len); } }
+    for (const [m, k] of [[g.xb, 'x'], [g.xp, 'y']]) for (const id in m) { const p = L.P[id], s = post ? p.st[yr] : G.st(p, yr); if (s && !post) s[k] = G.addX(s[k] || G.nx(), m[id]); }
+    if (!post && g.bl) for (const [id, k] of g.bl) { const p = L.P[id]; p.bl = (p.bl || []).concat(k).slice(-50); }
     // 부상
-    for (const s of g.s) for (const id of s.used) { const p = L.P[id], pr = .0034 * (60 / L.set.len) ** .6 * (1.6 - p.dur * .012) * (p.age > 32 ? 1.35 : 1) * (1.24 - .08 * s.t.inv.md) * (g.pbox[id]?.gs ? 2.4 : 1) * (p.fat > 70 ? 1.5 : 1); if (r.f() < pr && !post) G.hurt(L, p); }
+    for (const s of g.s) for (const id of s.used) { const p = L.P[id], pr = .0034 * (60 / L.set.len) ** .6 * (1.6 - p.dur * .012) * (p.age > 32 ? 1.35 : 1) * (1.24 - .08 * s.t.inv.md) * (G.coach ? 1.15 - .06 * G.coach(L, s.t, 'trn').lv : 1) * (g.pbox[id]?.gs ? 2.4 : 1) * (p.fat > 70 ? 1.5 : 1); if (r.f() < pr && !post) G.hurt(L, p); }
     if (post) return;
     const A = L.teams[res.a], H = L.teams[res.h]; A.rs += res.sa; A.ra += res.sh; H.rs += res.sh; H.ra += res.sa;
     if (res.sa === res.sh) { A.d++; H.d++; for (const t of [A, H]) t.l10 = t.l10.concat(0).slice(-10); }
@@ -187,7 +189,7 @@
       const me = a === L.me || h === L.me; const g = me && mine ? mine : G.playOne(L, a, h);
       G.applyGame(L, g); for (const s of g.s) if (s.t.riN != null) { s.t.ri = s.t.riN; s.t.riN = null; } G.newsGame(L, g); out.push([a, h, g.res.sa, g.res.sh, g.inn, g.res.w || 0, g.res.l || 0, g.res.s || 0, g.res.att]); if (me) L.lastBox = G.boxOf(g); else if (L.co) for (const t of [a, h]) if (G.hum(L, t)) G.seatOf(L, t).st.lastBox = G.boxOf(g);
     }
-    L.res[L.day] = out; L.day++; L.gd++;
+    L.res[L.day] = out; L.day++; L.gd++; if (G.pjDay) G.pjDay(L);
     for (const t of L.teams) for (const i of t.ros) { const p = L.P[i]; p.fat = Math.max(0, p.fat - (G.isP(p) ? 13 : 7.4 + p.dur * .012)); if (p.inj) { p.inj--; if (!p.inj && G.hum(L, t.id)) { G.mailT(L, t.id, { k: 'ok', t: `${p.nm} 복귀 준비 끝`, b: `부상에서 회복했어요. ${G.optOf(L, t.id).ros ? '1군 자동 관리가 자리를 알아서 정해요.' : '선수단에서 1군에 올릴 수 있어요.'}`, p: [p.id] }); } } }
     for (const t of L.teams) { if (t.act.some(i => L.P[i].inj > 0) || t.act.length !== G.ACT) G.fixTeam(L, t); }
     if (L.day % 6 === 0) L.log.push(L.teams.map(t => t.w - t.l));
@@ -200,7 +202,7 @@
   G.boxOf = (g) => ({ tid: g.tid.slice(), line: g.line.map(x => x.slice()), sc: g.score.slice(), err: g.err.slice(), res: g.res, s: g.s.map(s => ({ bat: [...s.used].filter(i => g.box[i]).map(i => { const o = s.ord.findIndex(x => x.id === i); return { id: i, pos: o >= 0 ? s.ord[o].pos : 'PH', o, x: g.box[i] }; }).sort((a, b) => (a.o < 0 ? 99 : a.o) - (b.o < 0 ? 99 : b.o)), pit: s.pits.map(i => ({ id: i, x: g.pbox[i] })) })), wp: g.wpH.map(x => +x.toFixed(3)) });
   // 한 달마다 성장, 2군은 뛰면서 자람
   G.monthly = (L) => {
-    const r = L.rng, share = G.PER[L.set.len] / L.set.len * .62; for (const t of L.teams) { const up = []; for (const p of G.ros(L, t)) { const b = G.seenOvr(L, p), d = G.develop(L, r, p, share, { coach: t.inv.dv, play: p.inj ? .1 : p.lv === 1 ? .55 + (t.lu0 ? 0 : .2) : .9 }); if (G.hum(L, t.id)) { p.d0 = p.d0 || {}; for (const k in d) p.d0[k] = (p.d0[k] || 0) + d[k]; const a = G.seenOvr(L, p); if (Math.abs(a - b) >= 2) up.push([p.id, b, a]); }
+    if (G.report) G.each(L, () => G.report(L)); const r = L.rng, share = G.PER[L.set.len] / L.set.len * .62; for (const t of L.teams) { const up = []; for (const p of G.ros(L, t)) { const b = G.seenOvr(L, p), d = G.develop(L, r, p, share, { coach: t.inv.dv + (G.coach ? G.coach(L, t, G.isP(p) ? 'pit' : 'bat').lv - 2.5 : 0), play: p.inj ? .1 : p.lv === 1 ? .55 + (t.lu0 ? 0 : .2) : .9 }); if (G.hum(L, t.id)) { p.d0 = p.d0 || {}; for (const k in d) p.d0[k] = (p.d0[k] || 0) + d[k]; const a = G.seenOvr(L, p); if (Math.abs(a - b) >= 2) up.push([p.id, b, a]); }
       p.mor = clamp(p.mor + (p.lv === 1 ? 1.5 : p.age > 24 && G.val(L, p) > 48 ? -4 : 0) + (G.pct(t) - .5) * 12 + (55 - p.mor) * .08, 5, 98); }
     if (up.length) G.mailT(L, t.id, { k: 'dev', t: '이번 달 육성 보고', b: '코치진이 달라진 선수를 정리했어요.', dev: up.sort((a, b) => (b[2] - b[1]) - (a[2] - a[1])) }); }
   };

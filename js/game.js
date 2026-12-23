@@ -1,10 +1,13 @@
 // 한 경기: 타석마다 확률로 결과를 뽑고, 주자·아웃·점수·기록을 굴린다
 {
   const { clamp, il, josa } = G;
-  const LBAB = { GB: -.92, LD: 1.15, FB: -1.76, PU: -4.1 };
+  G.STR0 = { run: 0, bunt: 0, hook: 0, sh: 'auto' }; G.strOf = (t) => t.str || G.STR0;
   const nb = () => ({ pa: 0, ab: 0, h: 0, d: 0, t: 0, hr: 0, r: 0, bi: 0, bb: 0, k: 0, hbp: 0, sb: 0, cs: 0, sf: 0, sh: 0, gdp: 0 });
   const np = () => ({ o: 0, h: 0, r: 0, er: 0, bb: 0, k: 0, hr: 0, hb: 0, bf: 0, np: 0 });
   G.nb = nb; G.np = np;
+  // 타구와 투구 분석 기록. n 인플레이, v 속도 합, hh 시속 153km 넘는 타구, br 배럴, sw8 8~32도, xw 기대 wOBA 합, xb 기대 안타 합, s 스윙, w 헛스윙, p 투구 수, g 땅볼, pu 당긴 타구, mx 가장 빠른 타구
+  const nx = () => ({ n: 0, v: 0, l: 0, hh: 0, br: 0, sw: 0, xw: 0, xb: 0, s: 0, w: 0, p: 0, g: 0, pu: 0, mx: 0 }); G.nx = nx;
+  G.addX = (a, b) => { for (const k in b) if (k !== 'pt') a[k] = k === 'mx' ? Math.max(a.mx || 0, b.mx) : +((a[k] || 0) + b[k]).toFixed(2); if (b.pt) { a.pt = a.pt || {}; for (const k in b.pt) { const q = a.pt[k] = a.pt[k] || [0, 0, 0, 0, 0]; b.pt[k].forEach((v, i) => { q[i] = +(q[i] + v).toFixed(2); }); } } return a; };
   // 승리 확률: 지금 점수 차와 남은 공격에서 어림잡음
   const RE = [[.5, .27, .1], [.9, .54, .23], [1.14, .7, .33], [1.41, .97, .37], [1.5, .94, .45], [1.82, 1.2, .51], [2.02, 1.42, .6], [2.36, 1.6, .78]];
   const phi = (z) => { const t = 1 / (1 + .2316419 * Math.abs(z)), d = .3989423 * Math.exp(-z * z / 2), q = d * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - q : q; };
@@ -14,7 +17,7 @@
     // L 리그, a 원정, h 홈 구단 번호, o: {rng, post, user: 직접 지휘하는 편(0 원정, 1 홈, null)}
     constructor(L, a, h, o = {}) {
       this.L = L; this.r = o.rng || L.rng; this.post = !!o.post; this.user = o.user ?? null; this.tid = [a, h]; this.P = L.P;
-      const park = L.teams[h]; this.lhr = Math.log(park.hr) * .95; this.lhit = Math.log(park.hit) * 1.3 + (L.tune || 0);
+      const park = L.teams[h]; this.air = 1 + Math.log(park.hr) * .07; this.lhit = Math.log(park.hit) * 1.3 + (L.tune || 0); this.xb = {}; this.xp = {};
       this.inn = 1; this.half = 0; this.outs = 0; this.bases = [null, null, null]; this.score = [0, 0]; this.line = [[], []]; this.over = false; this.box = {}; this.pbox = {}; this.fbox = {};
       this.err = [0, 0]; this.log = []; this.phantom = 0; this.wpH = [.52]; this.lead = null; this.cnt = 0;
       const sp = [G.pickSP(L, L.teams[a], this.post), G.pickSP(L, L.teams[h], this.post)];
@@ -33,11 +36,11 @@
     get bat() { const s = this.off; return this.P[s.ord[s.idx].id]; } get pit() { return this.P[this.def.pit]; }
     // 지친 투수의 능력
     prate(p) {
-      const x = this.pbox[p.id], rp = !x.gs, cap = this.cap(p, rp), over = Math.max(0, x.np - cap), f = over * .32 + (p.fat > 25 ? (p.fat - 25) * .12 : 0), q = p.r, m = (p.mor - 60) * .02;
-      return { stf: q.stf + (rp && p.pos === 'RP' ? 5 : rp ? 3 : 0) - f + m, mov: q.mov - f * .8, ctl: q.ctl + (rp ? 1 : 0) - f * .8 + m };
+      const u = G.formUp(p), x = this.pbox[p.id], rp = !x.gs, cap = this.cap(p, rp), over = Math.max(0, x.np - cap), f = over * .32 + (p.fat > 25 ? (p.fat - 25) * .12 : 0), q = p.r, m = (p.mor - 60) * .02;
+      return { stf: q.stf + (u.stf || 0) + (rp && p.pos === 'RP' ? 5 : rp ? 3 : 0) - f + m, mov: q.mov + (u.mov || 0) - f * .8, ctl: q.ctl + (u.ctl || 0) + (rp ? 1 : 0) - f * .8 + m };
     }
     cap(p, rp) { return rp ? 12 + p.r.sta * .5 : 48 + p.r.sta * .75; }
-    brate(p) { const f = p.fat > 45 ? (p.fat - 45) * .08 : 0, m = (p.mor - 60) * .025 - f; return { con: p.r.con + m, gap: p.r.gap, pow: p.r.pow + m, eye: p.r.eye, avk: p.r.avk + m, spd: p.r.spd }; }
+    brate(p) { const f = p.fat > 45 ? (p.fat - 45) * .08 : 0, m = (p.mor - 60) * .025 - f; const u = G.formUp(p); return { con: p.r.con + m + (u.con || 0), gap: p.r.gap + (u.gap || 0), pow: p.r.pow + m + (u.pow || 0), eye: p.r.eye + (u.eye || 0), avk: p.r.avk + m + (u.avk || 0), spd: p.r.spd }; }
     wp() {
       if (this.over) return this.score[1] > this.score[0] ? 1 : this.score[1] < this.score[0] ? 0 : .5;
       const left = Math.max(0, (9 - this.inn)) * 2 + (this.half ? 0 : 1), re = G.reOf(this.bases, this.outs) - .5 * 0, n = left + (1 - this.outs / 3.3);
@@ -67,9 +70,9 @@
     aiPit(si) {
       const s = this.s[si], p = this.P[s.pit], x = this.pbox[s.pit]; if (!s.pen.length) return null;
       const d = this.score[si] - this.score[1 - si], rp = !x.gs, cap = this.cap(p, rp), on = this.bases.filter(Boolean).length, clean = !on && !this.outs, late = this.inn >= 7;
-      const role = s.t.pen || {}, cl = s.pen.includes(role.cl) && this.P[role.cl].fat < 40 ? role.cl : null, su = (role.su || []).filter(i => s.pen.includes(i) && this.P[i].fat < 38);
+      const hk = G.strOf(s.t).hook * 6, role = s.t.pen || {}, cl = s.pen.includes(role.cl) && this.P[role.cl].fat < 40 ? role.cl : null, su = (role.su || []).filter(i => s.pen.includes(i) && this.P[i].fat < 38);
       let out = false;
-      if (!rp) out = x.np > cap + (clean ? 0 : 6) || x.r >= 6 && x.o < 18 || (x.np > cap - 10 && on >= 2 && Math.abs(d) <= 3) || x.r >= 8 || late && x.np > cap - 12 && clean && d >= 0 && d <= 4;
+      if (!rp) out = x.np > cap - hk + (clean ? 0 : 6) || hk > 0 && x.bf >= 18 && late && Math.abs(d) <= 2 && clean || x.r >= 6 && x.o < 18 || (x.np > cap - 10 && on >= 2 && Math.abs(d) <= 3) || x.r >= 8 || late && x.np > cap - 12 && clean && d >= 0 && d <= 4;
       else out = x.np > cap || clean && x.o >= 3 && x.np > cap - 13 || x.o >= 3 && clean && late && this.score[1 - si] !== this.score[si] || x.r >= 3 && x.o < 6;
       if (cl && s.pit !== cl && this.inn >= 9 && clean && d > 0 && d <= 3) return cl;
       if (s.pit === role.cl && x.np < cap + 6 && x.o < 6) return null;
@@ -89,12 +92,12 @@
     }
     // 컴퓨터가 고르는 작전
     aiTac() {
-      const t = {}, [a, b, c] = this.bases, d = this.score[this.half] - this.score[1 - this.half], r = this.r, ag = this.off.t.ag ?? 1;
+      const t = {}, [a, b, c] = this.bases, d = this.score[this.half] - this.score[1 - this.half], r = this.r, S = G.strOf(this.off.t), ag = (this.off.t.ag ?? 1) * [.35, .65, 1, 1.45, 2][S.run + 2], bn = [0, .4, 1, 2, 3.4][S.bunt + 2];
       if (a && !b && this.outs < 3) { const q = this.P[a.id]; if (r.f() < .105 * ag * Math.exp((q.r.stl - 52) * .062) * (Math.abs(d) > 5 ? .2 : 1)) t.steal = 1; }
       else if (b && !c && this.outs === 1) { const q = this.P[b.id]; if (r.f() < .012 * ag * Math.exp((q.r.stl - 52) * .06)) t.steal = 1; }
-      if (!t.steal && this.outs === 0 && (a || b) && !c && Math.abs(d) <= 1 && this.inn >= 6) { const w = G.batRuns(this.bat, this.L.base); if (w < -4 && r.f() < .32) t.bunt = 1; }
+      if (!t.steal && this.outs === 0 && (a || b) && !c && Math.abs(d) <= 1 && this.inn >= (S.bunt > 0 ? 6 - S.bunt * 2 : 6)) { const w = G.batRuns(this.bat, this.L.base); if (w < -4 + (S.bunt > 0 ? S.bunt * 7 : 0) && r.f() < .32 * bn) t.bunt = 1; }
       if (c && this.outs < 2 && this.inn >= 8 && d >= -1 && d <= 0) t.infin = 1;
-      if (!t.steal && !t.bunt && a && !b && this.outs < 2 && r.f() < .015 * ag) t.hr = 1;
+      if (!t.steal && !t.bunt && a && !b && this.outs < 2 && r.f() < .015 * ag * [.2, .6, 1, 1.8, 3][S.run + 2]) t.hr = 1;
       const pw = this.bat; if (b && !a && this.outs === 2 && this.inn >= 8 && d >= -1 && d <= 1 && G.batRuns(pw, this.L.base) > 30 && r.f() < .5) t.ibb = 1;
       return t;
     }
@@ -115,7 +118,7 @@
     fo(id, k, n = 1) { const f = this.fbox[id] || (this.fbox[id] = { po: 0, a: 0, e: 0, dr: 0 }); f[k] += n; }
     // 한 타석(또는 도루 하나)을 진행. tac: 작전, 없으면 컴퓨터가 고름
     step(tac) {
-      if (this.over) return null;
+      if (this.over) return null; this.duel = tac?.duel || null;
       const r = this.r, L = this.L, oi = this.half, off = this.off, def = this.def, b = this.bat, p = this.pit, base = L.base, bs = this.bases, bx = this.box[b.id], px = this.pbox[p.id];
       const ai = this.aiTac(); tac = tac ? { ...ai, steal: 0, bunt: 0, hr: 0, ibb: 0, infin: 0, ...tac } : ai;
       if (tac.dDef) { const k = tac.dDef; tac.ibb = k === 'ibb' ? 1 : 0; tac.infin = k === 'infin' ? 1 : 0; }
@@ -136,7 +139,7 @@
       const adv = (from, to, rbi) => { const run = bs[from]; bs[from] = null; mv(run.id, from + 1, to + 1); if (to >= 3) this.runIn(run, ev, rbi); else bs[to] = run; };
       const push = () => { if (bs[0]) { if (bs[1]) { if (bs[2]) adv(2, 3, true); adv(1, 2); } adv(0, 1); } bs[0] = { id: b.id, rp: p.id }; mv(b.id, 0, 1); };
       if (tac.ibb) { bx.bb++; px.bb++; push(); ev.res = 'IBB'; ev.tx = `${b.nm} 고의사구, 1루로 걸어 나가요.`; ev.seq = ''; return this.done(ev, 1); }
-      const hands = p.t, br = this.brate(b), pr = this.prate(p), o = { edge: G.plat(b, hands) + (oi ? .022 : -.022), lhr: this.lhr, lhit: this.lhit };
+      const hands = p.t, br = this.brate(b), pr = this.prate(p), M = G.mu(b, p, px.bf - 1, !px.gs), hm = oi ? .022 : -.022, o = { dk: M.k - hm, dbb: M.bb + hm * .5 }; ev.mu = M; M.q += hm * .4;
       // 번트
       if (tac.bunt) {
         px.np += 2; const s = br.con * .3 + br.spd * .2 + 25, u = r.f(), lead = bs[2] ? 2 : bs[1] ? 1 : bs[0] ? 0 : -1; ev.seq = r.f() < .5 ? 'X' : 'FX'; ev.ball = { t: 'BU', a: r.n(0, 26), d: r.n(12, 3), pos: r.pick(['P', '3B', 'C', '1B']) };
@@ -146,9 +149,9 @@
         else { bx.ab++; this.out(); this.fo(def.f.C, 'po'); mv(b.id, 0, 1, 1); ev.res = 'OUT'; ev.ball.t = 'PU'; ev.tx = `${b.nm}의 번트가 떠올라 잡혔어요.`; }
         return this.done(ev, 1);
       }
-      const q = G.paProb(br, pr, base, o); if (tac.hr) { q.k *= .93; q.hr *= .75; q.ba += .06; q.bb *= .8; }
+      const du = tac.duel, q = G.paProb(br, pr, base, o); if (du) { q.bb = du.res === 'BB' ? 2 : -1; q.k = du.res === 'K' ? 2 : -1; } if (tac.hr) { q.k *= .93; q.bb *= .8; }
       const u = r.f();
-      if (u < G.RATE.hbp) { bx.hbp++; px.hb++; push(); ev.res = 'HBP'; ev.seq = this.seq('X', px, true); ev.tx = `${b.nm}, 몸에 맞는 공으로 1루에 나가요.`; return this.done(ev, 1); }
+      if (!du && u < G.RATE.hbp) { bx.hbp++; px.hb++; push(); ev.res = 'HBP'; ev.seq = this.seq('X', px, true); ev.tx = `${b.nm}, 몸에 맞는 공으로 1루에 나가요.`; return this.done(ev, 1); }
       if (r.f() < q.bb) { bx.bb++; px.bb++; push(); ev.res = 'BB'; ev.seq = this.seq('BB', px); ev.tx = `${b.nm} 볼넷.`; return this.done(ev, 1); }
       if (r.f() < q.k) {
         bx.ab++; bx.k++; px.k++; this.out(); this.fo(def.f.C, 'po'); ev.res = 'K'; ev.seq = this.seq('K', px); const look = ev.seq.endsWith('C'); mv(b.id, 0, 1, 1);
@@ -157,34 +160,37 @@
         return this.done(ev, 1);
       }
       ev.seq = this.seq('X', px); bx.ab++;
-      const side = b.b === 'S' ? (hands === 'R' ? 'L' : 'R') : b.b, pull = side === 'R' ? -1 : 1;   // 왼쪽(3루 쪽)이 음수
-      if (r.f() < q.hr) {
-        const a = clamp(pull * r.n(16, 17), -43, 43), run = bs.filter(Boolean).length + 1; bx.h++; bx.hr++; px.h++; px.hr++;
+      const side = M.side, pull = side === 'R' ? -1 : 1;   // 왼쪽(3루 쪽)이 음수
+      // 맞는 순간: 타구 속도와 각도, 방향
+      const bs0 = G.batSpd(b, 50 + br.pow - base.pow), pk = this.lastPt || 'ff', c = G.contact(r, br, pr, base, M, bs0, p.vel * G.PITCH[pk][1], p.gb, tac); if (du) { c.v = clamp(c.v * .3 + (66 + du.q * 106 + (br.pow - base.pow) * .7) * .7, 55, 188); c.la = c.la * (.45 - du.q * .2) + (19 + du.q * 4 + (M.at - 10) * .6 + (r.f() < .6 ? -1 : 1) * Math.pow(1 - du.q, 1) * 62) * (.55 + du.q * .2); } const pdir = M.pd + 9 + (c.la < 8 ? 6 : c.la > 28 ? -5 : 0) - clamp((p.vel - 146) * .25, -3, 3); let a = pull * r.n(pdir, 20);
+      if (du && du.e != null) a = pull * clamp(12 - du.e * 640 + r.n(0, 13), -43, 43); if (tac.hr) a -= pull * 6; a = Math.abs(a) > 44 ? Math.sign(a) * r.n(37, 5) : a; a = clamp(a, -44, 44);
+      const B = G.mkBall(c.v, c.la, a, this.air), wall = G.wallAt(L.teams[this.tid[1]].dim, a), ev0 = Math.round(c.v), la0 = Math.round(c.la), xw = G.xw(c.v, c.la), xb = G.xba(c.v, c.la);
+      { const X = this.xb[b.id] = this.xb[b.id] || nx(), Y = this.xp[p.id] = this.xp[p.id] || nx(); for (const z of [X, Y]) { z.n++; z.v += c.v; z.l += c.la; if (c.v >= 153) z.hh++; if (G.isBrl(c.v, c.la)) z.br++; if (c.la >= 8 && c.la <= 32) z.sw++; z.xw += xw; z.xb += xb; if (c.la < 8) z.g++; if (a * pull > 15) z.pu++; z.mx = Math.max(z.mx, ev0); } const q = Y.pt?.[pk]; if (q) { q[3]++; q[4] += xw; } if (!this.post) { const k = ev0 * 1e6 + (la0 + 90) * 1e3 + Math.round(a + 45) * 10; ev.bl = k; (this.bl = this.bl || []).push([b.id, k]); } }
+      const mark = (z) => { if (this.bl && ev.bl) this.bl[this.bl.length - 1][1] += z; };
+      if (!B.gb && B.d > wall + 3.2) {
+        const run = bs.filter(Boolean).length + 1; bx.h++; bx.hr++; px.h++; px.hr++; mark(4);
         for (let i = 2; i >= 0; i--) if (bs[i]) adv(i, 3, true); this.runIn({ id: b.id, rp: p.id }, ev, true); mv(b.id, 0, 4);
-        const wall = G.wallAt(L.teams[this.tid[1]].dim, a), dist = Math.round(wall + Math.abs(r.n(3, 9)) + (b.r.pow - 40) * .12); ev.res = 'HR'; ev.hit = 1; ev.ball = { t: 'HR', a, d: dist, pos: a < -14 ? 'LF' : a > 14 ? 'RF' : 'CF' };
+        const dist = Math.round(B.d); ev.res = 'HR'; ev.hit = 1; ev.ball = { t: 'HR', a, d: dist, pos: a < -14 ? 'LF' : a > 14 ? 'RF' : 'CF', ev: ev0, la: la0, xb };
         ev.tx = `${b.nm}, ${G.dirK(a)} 담장을 넘기는 ${run === 4 ? '만루 홈런!!' : run > 1 ? run + '점 홈런!' : '솔로 홈런!'} 비거리 ${dist}미터.`; return this.done(ev, 1);
       }
-      // 인플레이
-      const gb = clamp(.44 + (p.gb - 46) * .006 - (b.r.pow - 50) * .0015, .25, .62), rest = 1 - gb, ty = ['GB', 'LD', 'FB', 'PU'][r.w([gb, rest * .37, rest * .5, rest * .13])];
-      let a = ty === 'GB' ? pull * r.n(10, 20) : pull * r.n(3, 21); a = clamp(a, -44, 44); let pos;
-      if (ty === 'GB') pos = a < -26 ? '3B' : a < -4 ? 'SS' : a < 3 && r.f() < .5 ? 'P' : a < 24 ? '2B' : '1B'; else if (ty === 'PU') pos = r.pick(['3B', 'SS', '2B', '1B', 'C', '2B', 'SS']); else pos = a < -15 ? 'LF' : a < 15 ? 'CF' : 'RF';
-      const linIn = ty === 'LD' && r.f() < .24; if (linIn) pos = a < -24 ? '3B' : a < 0 ? 'SS' : a < 22 ? '2B' : '1B';
-      const fid = def.f[pos], F = this.P[fid], dv = pos === 'P' ? 50 : G.defAt(F, pos), fl = -(dv - 50) * G.CO.fld / 10 * (ty === 'PU' ? .3 : pos === '1B' ? .7 : 1);
-      const ph0 = il(LBAB[ty] + q.ba + (ty === 'GB' ? (br.spd - 50) * .006 + (tac.infin ? .5 : 0) + (tac.hr ? .25 : 0) : 0) - (linIn ? 1.6 : 0)), hit = r.f() < il(G.lo(ph0) + fl), run1 = bs[0], run2 = bs[1], run3 = bs[2];
-      if (!hit || ph0 < .9) this.fo(fid, 'dr', (hit ? 0 : 1) * .78 - (1 - ph0) * .78 );   // 평균 수비수보다 막아 낸 점수
-      ev.ball = { t: ty, a, d: ty === 'GB' ? 34 : linIn ? 36 : ty === 'PU' ? r.i(18, 42) : ty === 'LD' ? r.i(62, 92) : r.i(74, 104), pos };
+      // 수비: 타구가 떨어질 자리에 누가 닿을 수 있나
+      const dvs = {}; for (const k in G.SPOT) dvs[k] = k === 'P' ? 50 : k === 'C' ? 50 : G.defAt(this.P[def.f[k]], k); const sh = this.shiftOf(def.t, b, M, tac), hs = this.lhit + (br.con - base.con) * .0062 - (pr.mov - base.mov) * .002;
+      const Q = G.reach(B, dvs, sh, hs, tac.infin), Q0 = G.reach(B, null, undefined, hs); let who = null; for (const [k, z] of Q.L) if (r.f() < z) { who = k; break; }
+      const nr = Q0.L.slice().sort((x, y) => y[1] - x[1])[0]; let pos = who || (nr ? nr[0] : B.gb ? (a < 0 ? 'SS' : '2B') : a < -15 ? 'LF' : a < 15 ? 'CF' : 'RF');
+      const ty = B.gb ? 'GB' : c.la >= 50 ? 'PU' : c.la < 24 ? 'LD' : 'FB', inf = B.gb && who && r.f() < G.beat(B, who, br.spd + (tac.hr ? 25 : 0), side === 'L', this.P[def.f[who]].r.arm ?? 50), hit = !who || inf, linIn = !B.gb && who && who[1] !== 'F';
+      const fid = def.f[pos], F = this.P[fid], dv = dvs[pos], run1 = bs[0], run2 = bs[1], run3 = bs[2]; if (nr && nr[0] !== 'P') this.fo(def.f[nr[0]], 'dr', ((who ? 1 : 0) - (1 - Q0.q)) * .78);   // 평균 수비수보다 막아 낸 점수
+      ev.ball = { t: ty, a, d: B.gb ? 34 : Math.max(8, Math.round(Math.min(B.d, wall - 1))), pos, ev: ev0, la: la0, xb };
       if (hit) {
-        bx.h++; px.h++; const x = clamp(ty === 'GB' ? (Math.abs(a) > 34 ? .3 : .02) : linIn ? .03 : (ty === 'LD' ? .27 : .56) + (br.gap - base.gap) * .0062 + (Math.abs(a) > 8 && Math.abs(a) < 24 ? .05 : -.04), .01, .85), t3 = ty === 'GB' || linIn ? 0 : clamp(.032 + (br.spd - 50) * .0022 + (a > 5 ? .012 : -.01), .002, .15);
-        const v = r.f(), n = v < t3 ? 3 : v < t3 + x ? 2 : 1, spd = (z) => (this.P[z.id].r.spd - 50) * .008, two = this.outs === 2 ? .2 : 0, go = tac.hr ? .25 : 0;
+        bx.h++; px.h++; const v = r.f(), spd = (z) => (this.P[z.id].r.spd - 50) * .008, two = this.outs === 2 ? .2 : 0, go = tac.hr ? .25 : 0, [p2, p3] = inf ? [0, 0] : G.bases(B, br.spd, br.gap - base.gap), n = v < p3 ? 3 : v < p3 + p2 ? 2 : 1; mark(n);
         ev.hit = 1; ev.res = n + 'B';
-        if (n === 3) { bx.t++; for (let i = 2; i >= 0; i--) if (bs[i]) adv(i, 3, true); bs[2] = { id: b.id, rp: p.id }; mv(b.id, 0, 3); ev.ball.d = Math.round(G.wallAt(L.teams[this.tid[1]].dim, a) - r.i(1, 8)); }
+        if (n === 3) { bx.t++; for (let i = 2; i >= 0; i--) if (bs[i]) adv(i, 3, true); bs[2] = { id: b.id, rp: p.id }; mv(b.id, 0, 3); ev.ball.d = Math.round(Math.max(ev.ball.d, wall - r.i(3, 14))); }
         else if (n === 2) {
-          bx.d++; ev.ball.d = Math.round(G.wallAt(L.teams[this.tid[1]].dim, a) - r.i(2, 16)); if (bs[2]) adv(2, 3, true); if (bs[1]) adv(1, 3, true); if (bs[0]) { if (r.f() < .4 + spd(run1) + two + go) adv(0, 3, true); else adv(0, 2); }
+          bx.d++; if (B.gb) ev.ball.d = r.i(74, 90); if (bs[2]) adv(2, 3, true); if (bs[1]) adv(1, 3, true); if (bs[0]) { if (r.f() < .4 + spd(run1) + two + go) adv(0, 3, true); else adv(0, 2); }
           bs[1] = { id: b.id, rp: p.id }; mv(b.id, 0, 2);
         } else {
-          const inf = ty === 'GB' && r.f() < .16; ev.inf = inf ? 1 : 0; if (ty === 'GB') ev.ball.d = inf ? 36 : r.i(58, 78);
+          ev.inf = inf ? 1 : 0; if (B.gb) ev.ball.d = inf ? 36 : r.i(58, 78);
           if (bs[2]) adv(2, 3, true);
-          if (bs[1]) { const pr2 = inf ? .05 : .56 + spd(run2) + two + go - ((def.f[a < -15 ? 'LF' : a < 15 ? 'CF' : 'RF'] ? this.P[def.f[a < -15 ? 'LF' : a < 15 ? 'CF' : 'RF']].r.arm : 50) - 50) * .005; if (r.f() < pr2) { if (r.f() < .035) { bs[1] = null; mv(run2.id, 2, 4, 1); this.out(); this.fo(def.f.C, 'po'); ev.thr = run2.id; } else adv(1, 3, true); } else if (!inf || !bs[2]) adv(1, 2); }
+          if (bs[1]) { const pr2 = inf ? .05 : .56 + spd(run2) + two + go - ((def.f[a < -15 ? 'LF' : a < 15 ? 'CF' : 'RF'] ? this.P[def.f[a < -15 ? 'LF' : a < 15 ? 'CF' : 'RF']].r.arm : 50) - 50) * .005 + sh.d * .012; if (r.f() < pr2) { if (r.f() < .035) { bs[1] = null; mv(run2.id, 2, 4, 1); this.out(); this.fo(def.f.C, 'po'); ev.thr = run2.id; } else adv(1, 3, true); } else if (!inf || !bs[2]) adv(1, 2); }
           if (this.outs < 3 && bs[0]) { if (!inf && !bs[2] && r.f() < .27 + spd(run1) + (a > 8 ? .16 : -.05) + go) adv(0, 2); else if (!bs[1]) adv(0, 1); else { if (!bs[2]) adv(1, 2); adv(0, 1); } }
           bs[0] = { id: b.id, rp: p.id }; mv(b.id, 0, 1);
         }
@@ -208,20 +214,26 @@
         }
       } else {
         this.out(); this.fo(fid, 'po'); mv(b.id, 0, 1, 1);
-        if (ty === 'FB' && this.outs < 3) { if (bs[2] && r.f() < .74 + (this.P[run3.id].r.spd - 50) * .008 + (ev.ball.d - 88) * .012 - (F.r.arm - 50) * .006) { adv(2, 3, true); bx.ab--; bx.sf++; ev.res = 'SF'; } if (bs[1] && !bs[2] && a > -10 && r.f() < .22) adv(1, 2); }
+        if (ty === 'FB' && this.outs < 3) { if (bs[2] && r.f() < .74 + (this.P[run3.id].r.spd - 50) * .008 + clamp((ev.ball.d - 88) * .012, -.9, .3) - (F.r.arm - 50) * .006) { adv(2, 3, true); bx.ab--; bx.sf++; ev.res = 'SF'; } if (bs[1] && !bs[2] && a > -10 && r.f() < .22) adv(1, 2); }
         ev.tx = ev.res === 'SF' ? `${G.POSK[pos]} 쪽 깊은 뜬공. 3루 주자가 태그업해서 득점! 희생플라이.` : ty === 'LD' ? `${b.nm}의 잘 맞은 타구가 ${G.POSK[pos]} ${F.nm}의 글러브로 빨려 들어가요.` : ty === 'PU' ? `${b.nm}, ${G.POSK[pos]} 뜬공으로 물러나요.` : `${G.POSK[pos]} ${F.nm}, 뒤로 물러나며 뜬공을 잡아요.`;
       }
       return this.done(ev, 1);
     }
     // 공 하나하나의 결과 글자: B 볼, C 지켜본 스트라이크, S 헛스윙, F 파울, X 침. 공 개수도 여기서 셈
-    seq(k, px, hbp) {
-      const r = this.r; let b, s, end;
-      if (k === 'K') { b = r.w([.2, .32, .3, .18]); s = 2; end = r.f() < .24 ? 'C' : 'S'; } else if (k === 'BB') { b = 3; s = r.w([.16, .36, .48]); end = 'B'; } else { b = r.w([.33, .32, .22, .13]); s = r.w([.34, .33, .33]); end = hbp ? 'H' : 'X'; if (hbp && b === 3) b = 2; }
-      const a = []; for (let i = 0; i < b; i++) a.push('B'); for (let i = 0; i < s; i++) a.push('s'); r.shuffle(a); let ns = 0; const out = [];
+    // 수비 자리를 옮긴 각도
+    shiftOf(t, b, M, tac) { const k = tac.sh || G.strOf(t).sh, s = M.side === 'R' ? -1 : 1, w = clamp((M.pd - 3) / 8, -1, 1) * (G.coach ? .4 + .15 * G.coach(this.L, t, 'anl').lv + (G.coach(this.L, t, 'anl').sp === 'sh' ? .15 : 0) : .8), o = { i: 0, o: 0, d: 0 }; if (k === 'pull') { o.i = s * 6; o.o = s * 6; } else if (k === 'auto') { o.i = s * w * 6; o.o = s * w * 5; o.d = clamp((b.r.pow - this.L.base.pow) * .16, -4, 4); } else if (k === 'deep') o.d = 6; else if (k === 'shal') o.d = -7; return o; }
+    seq(k, px, hbp) { if (this.duel) { const d = this.duel; px.np += d.seq.length; this.pts = d.pts; this.lastPt = d.pts.split(' ').at(-1); return d.seq; }
+      const r = this.r; let nb0, s, end;
+      if (k === 'K') { nb0 = r.w([.2, .32, .3, .18]); s = 2; end = r.f() < .24 ? 'C' : 'S'; } else if (k === 'BB') { nb0 = 3; s = r.w([.16, .36, .48]); end = 'B'; } else { nb0 = r.w([.33, .32, .22, .13]); s = r.w([.34, .33, .33]); end = hbp ? 'H' : 'X'; if (hbp && nb0 === 3) nb0 = 2; }
+      const a = []; for (let i = 0; i < nb0; i++) a.push('B'); for (let i = 0; i < s; i++) a.push('s'); r.shuffle(a); let ns = 0; const out = [];
       for (const c of a) { if (c === 'B') out.push('B'); else { ns++; out.push(r.f() < .44 ? 'C' : r.f() < .48 ? 'S' : 'F'); } if (ns === 2) while (r.f() < .22) out.push('F'); }
-      out.push(end); px.np += out.length; return out.join('');
+      out.push(end); px.np += out.length;
+      // 공마다 구종을 고르고 분석 기록에 더함
+      const p = this.pit, b = this.bat, M = G.mixOf(p, (b.b === 'S' ? (p.t === 'R' ? 'L' : 'R') : b.b) === p.t).u, ks = Object.keys(M), w1 = ks.map(q => M[q]), w2 = ks.map(q => M[q] * G.WH[q] * Math.exp((p.pt[q] - 50) / 30)), X = this.xb[b.id] = this.xb[b.id] || nx(), Y = this.xp[p.id] = this.xp[p.id] || nx(); Y.pt = Y.pt || {}; let pts = '';
+      for (const c of out) { const q = ks[r.w(c === 'S' ? w2 : w1)], e = Y.pt[q] = Y.pt[q] || [0, 0, 0, 0, 0], sw = c === 'S' || c === 'F' || c === 'X', wh = c === 'S'; e[0]++; if (sw) { e[1]++; X.s++; Y.s++; } if (wh) { e[2]++; X.w++; Y.w++; } X.p++; Y.p++; pts += q + ' '; this.lastPt = q; } this.pts = pts.trim();
+      return out.join('');
     }
-    done(ev, pa) {
+    done(ev, pa) { if (ev.seq) ev.pts = this.pts;
       const oi = this.half, off = this.off; ev.o1 = this.outs; ev.sc = this.score.slice(); ev.np = this.pbox[ev.p].np;
       if (pa) off.idx = (off.idx + 1) % 9;
       const walk = oi === 1 && this.inn >= 9 && this.score[1] > this.score[0];

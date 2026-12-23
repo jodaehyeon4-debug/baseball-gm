@@ -57,7 +57,7 @@
     p.dur = clamp(Math.round(r.n(50, 14)), 10, 95);   // 튼튼함
     p.org = o.fo ? '해외' : age <= 19 || r.f() < .62 ? r.pick(G.SCH.h) + '고' : r.pick(G.SCH.u) + '대';
     p.ht = Math.round(r.n(pit ? 185 : 181, 5)); p.wt = Math.round(p.ht - 96 + r.n(0, 7) + (pit ? 0 : ((p.r.pow || 50) - 50) * .25));
-    L.P[id] = p; return p;
+    if (G.milBorn) G.milBorn(p); L.P[id] = p; return p;
   };
   G.isP = (p) => p.pos === 'SP' || p.pos === 'RP';
   // 그 자리에서의 수비 점수(50이 그 자리 평균)
@@ -76,10 +76,10 @@
   G.BASE0 = { con: 50, gap: 50, pow: 50, eye: 50, avk: 50, spd: 50, stf: 50, mov: 50, ctl: 50 };
   // 타석 확률. b, p: 능력 묶음, o: {plat, pf, home}
   G.paProb = (br, pr, base, o) => {
-    const C = G.CO, e = (o && o.edge || 0);
+    const C = G.CO, e = (o && o.edge || 0), dk = o && o.dk || 0, db = o && o.dbb || 0;
     return {
-      bb: il(LB.bb + ((br.eye - base.eye) * C.eye - (pr.ctl - base.ctl) * C.ctl) / 10 + e * .5),
-      k: il(LB.k + ((pr.stf - base.stf) * C.stf - (br.avk - base.avk) * C.avk) / 10 - e),
+      bb: il(LB.bb + ((br.eye - base.eye) * C.eye - (pr.ctl - base.ctl) * C.ctl) / 10 + e * .5 + db),
+      k: il(LB.k + ((pr.stf - base.stf) * C.stf - (br.avk - base.avk) * C.avk) / 10 - e + dk),
       hr: il(LB.hr + ((br.pow - base.pow) * C.pow - (pr.mov - base.mov) * C.movh) / 10 + e * 1.2 + (o && o.lhr || 0)),
       ba: ((br.con - base.con) * C.con - (pr.mov - base.mov) * C.movb) / 10 + e * .5 + (o && o.lhit || 0),
     };
