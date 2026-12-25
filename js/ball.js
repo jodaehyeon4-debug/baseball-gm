@@ -36,7 +36,7 @@
     const cm = (br.con - base.con) * .1 - (pr.mov - base.mov) * .035, sd = 1.02 - cm * .045, off = -(gb - 46) * .018 - (br.con - 50) * .0 + (pr.mov - base.mov) * .004, z = r.n(off, sd);
     const c = 9.5 + (m.at - 10) * .5, la = clamp(c + z * 25 + r.n(0, 4), -70, 88), x = Math.abs(z) , e = -Math.log(1 - r.f()) * .172;
     const top = 1.23 * bs + .2 * vel * .92, sq = clamp(1.068 - .062 * z * z - e + m.q * .22 + cm * .006 - (pr.mov - base.mov) * .0009 - (pr.stf - base.stf) * .0004, .32, 1.09);
-    let v = top * sq; if (tac && tac.hr) v *= .955; return { v: clamp(v, 45, 196), la: tac && tac.hr ? la * .75 - 2 : la, sq };
+    let v = top * sq; if (tac && tac.hr) v *= .945; return { v: clamp(v, 45, 196), la: tac && tac.hr ? la * .75 - 2 : la, sq };
   };
   G.isBrl = (v, la) => { const e = v / 1.609 - 98; return e >= 0 && la >= 26 - e * 1.1 && la <= 30 + e * 1.2 && la >= 8 && la <= 50; };
   // --- 기대값 표: 평균 수비, 평균 구장, 고른 방향일 때 안타 확률과 wOBA ---
@@ -58,4 +58,18 @@
     for (let i = 0; i < N; i++) { if (r.f() < P.bb + .0125) { O.bb++; O.w += .7; continue; } if (r.f() < P.k) { O.k++; continue; } const c = G.contact(r, br, pr, base, M, bs, q.vel * .95, q.gb); let a = pull * r.n(M.pd + 9 + (c.la < 8 ? 6 : c.la > 28 ? -5 : 0), 20); a = Math.abs(a) > 44 ? Math.sign(a) * r.n(37, 5) : a; a = clamp(a, -44, 44); const B = G.mkBall(c.v, c.la, a, 1); O.bip++; O.v += c.v; if (c.la < 8) O.gb++; if (G.isBrl(c.v, c.la)) O.br++; if (!B.gb && B.d > G.wallAt([97, 114, 121, 113, 97], a) + 3.2) { O.hr++; O.h++; O.w += 2.03; continue; } const R = G.reach(B, dvs, o.sh, hs); let who = null; for (const [k, z] of R.L) if (r.f() < z) { who = k; break; } if (who && !(B.gb && r.f() < G.beat(B, who, br.spd, M.side === 'L'))) continue; O.h++; const [d2, d3] = who ? [0, 0] : G.bases(B, br.spd, br.gap - base.gap), u = r.f(); if (u < d3) { O.t++; O.w += 1.58; } else if (u < d3 + d2) { O.d++; O.w += 1.25; } else O.w += .88; }
     b.ap = bb0; q.mx = mx0; O.woba = O.w / N; O.avg = O.h / (N - O.bb); O.slg = (O.h + O.d + 2 * O.t + 3 * O.hr) / (N - O.bb); O.obp = (O.h + O.bb) / N; O.kp = O.k / N; O.bp = O.bb / N; return O;
   };
+
+  // --- 직접 던지기: 놓는 때가 어긋날수록 노린 자리에서 멀어짐. e는 어긋난 시간(초), 누르지 않으면 9 ---
+  G.duelAim = (sp, e, pr) => { const sd = (.06 + (e > 1 ? .34 : Math.min(.2, e) * 1.5)) * clamp(1.5 - pr.ctl * .01, .7, 1.4), n = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15; return [sp[0] + n() * sd, sp[1] + n() * sd]; };
+  // 타자의 판단: 자리, 구종, 앞 공과의 차이를 보고 칠지 정함. 놓는 때를 놓친 공은 힘이 빠져 치기 쉬움
+  G.duelBat = ({ b, p, pr, k, to, e, s, prev, same, zb }) => {
+    const R = Math.random, [px, ph] = to, w = .25, dx = Math.max(0, Math.abs(px) - w - .037), dh = Math.max(0, ph - zb[1] - .037, zb[0] - .037 - ph), out = Math.hypot(dx, dh), z = out <= 0, two = s === 2, mid = Math.max(Math.abs(px) / w, Math.abs(ph - (zb[0] + zb[1]) / 2) / ((zb[1] - zb[0]) / 2));
+    const st = (G.stuffp(p, k) - 100) * .004 + (pr.stf - p.r.stf) * .008, dv = prev ? Math.abs(G.PITCH[prev.k][1] - G.PITCH[k][1]) : 0, near = prev ? Math.hypot(prev.to[0] - to[0], prev.to[1] - to[1]) : .4, soft = e > 1 ? .16 : clamp((e - .03) * 1.1, 0, .14);
+    const fool = (dv > .06 ? .06 : prev && prev.k === k ? -.05 : 0) + (dv > .03 && near < .3 ? .05 : 0) + st - soft + (same && ['sl', 'sw', 'si'].includes(k) ? .03 : 0) + (!same && ['ch', 'fs'].includes(k) ? .04 : 0);
+    if (!(R() < (z ? .68 + (two ? .2 : 0) + (1 - mid) * .1 : clamp(CH - out * 2.6 + (two ? .1 : 0) - (b.r.eye - 50) * .006 + fool * .7, .02, .6)))) return { r: z ? 'C' : 'B' };
+    if (R() < clamp((z ? .125 + mid * .07 : .34 + out * .7) * G.WH[k] + fool * .8 - (b.r.avk - 50) * .004, .03, .8)) return { r: 'S' };
+    if (R() < .4 + (mid > .8 ? .08 : 0)) return { r: 'F' };
+    return { r: 'X', q: clamp(QB - mid * .24 - (z ? 0 : .2) - fool * 1.1 + (R() - .5) * .6 + (b.r.pow - 50) * .004, .03, 1) };
+  };
+  const CH = .3, QB = .8;
 }

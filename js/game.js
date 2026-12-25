@@ -110,7 +110,8 @@
     }
     // --- 점수와 주자 ---
     runIn(run, ev, rbi) {
-      const oi = this.half; this.score[oi]++; this.line[oi][this.inn - 1]++; this.box[run.id].r++; const pb = this.pbox[run.rp]; pb.r++; if (!run.ue && this.phantom < 3) pb.er++;
+      const oi = this.half; if (oi === 1 && this.inn >= 9 && this.score[1] > this.score[0] && !this.hrun) return;   // 끝내기 점수가 난 뒤의 주자는 세지 않음
+      this.score[oi]++; this.line[oi][this.inn - 1]++; this.box[run.id].r++; const pb = this.pbox[run.rp]; pb.r++; if (!run.ue && this.phantom < 3) pb.er++;
       if (rbi) this.box[ev.b].bi++; ev.runs = (ev.runs || 0) + 1; ev.home = (ev.home || []).concat(run.id);
       const d = this.score[oi] - this.score[1 - oi]; if (d === 1 && (this.lead === null || this.lead.si !== oi)) this.lead = { si: oi, w: this.s[oi].pit, l: run.rp }; if (d === 0) this.lead = null;
     }
@@ -149,14 +150,14 @@
         else { bx.ab++; this.out(); this.fo(def.f.C, 'po'); mv(b.id, 0, 1, 1); ev.res = 'OUT'; ev.ball.t = 'PU'; ev.tx = `${b.nm}의 번트가 떠올라 잡혔어요.`; }
         return this.done(ev, 1);
       }
-      const du = tac.duel, q = G.paProb(br, pr, base, o); if (du) { q.bb = du.res === 'BB' ? 2 : -1; q.k = du.res === 'K' ? 2 : -1; } if (tac.hr) { q.k *= .93; q.bb *= .8; }
+      const du = tac.duel, q = G.paProb(br, pr, base, o); if (du) { q.bb = du.res === 'BB' ? 2 : -1; q.k = du.res === 'K' ? 2 : -1; } if (tac.cnt && !du) { const [B, S] = tac.cnt; q.k = Math.min(.85, q.k * [1, 1.3, 2.1][S] * [1, .9, .8, .65][B]); q.bb = Math.min(.75, q.bb * [1, .75, .45][S] * [1, 1.6, 2.9, 5.5][B]); } if (tac.hr) { q.k *= .97; q.bb *= .75; }
       const u = r.f();
       if (!du && u < G.RATE.hbp) { bx.hbp++; px.hb++; push(); ev.res = 'HBP'; ev.seq = this.seq('X', px, true); ev.tx = `${b.nm}, 몸에 맞는 공으로 1루에 나가요.`; return this.done(ev, 1); }
       if (r.f() < q.bb) { bx.bb++; px.bb++; push(); ev.res = 'BB'; ev.seq = this.seq('BB', px); ev.tx = `${b.nm} 볼넷.`; return this.done(ev, 1); }
       if (r.f() < q.k) {
         bx.ab++; bx.k++; px.k++; this.out(); this.fo(def.f.C, 'po'); ev.res = 'K'; ev.seq = this.seq('K', px); const look = ev.seq.endsWith('C'); mv(b.id, 0, 1, 1);
         ev.tx = look ? `${b.nm}, 꼼짝 못 하고 루킹 삼진.` : `${b.nm} 헛스윙 삼진!`;
-        if (tac.hr && bs[0] && !bs[1] && this.outs < 3 && r.f() < .5) { const run = bs[0]; bs[0] = null; this.out(); this.box[run.id].cs++; mv(run.id, 1, 2, 1); ev.tx += ` 뛰던 ${this.P[run.id].nm}도 2루에서 아웃.`; }
+        if (tac.hr && bs[0] && !bs[1] && this.outs < 3 && r.f() < .62) { const run = bs[0]; bs[0] = null; this.out(); this.box[run.id].cs++; mv(run.id, 1, 2, 1); ev.tx += ` 뛰던 ${this.P[run.id].nm}도 2루에서 아웃.`; }
         return this.done(ev, 1);
       }
       ev.seq = this.seq('X', px); bx.ab++;
@@ -169,7 +170,7 @@
       const mark = (z) => { if (this.bl && ev.bl) this.bl[this.bl.length - 1][1] += z; };
       if (!B.gb && B.d > wall + 3.2) {
         const run = bs.filter(Boolean).length + 1; bx.h++; bx.hr++; px.h++; px.hr++; mark(4);
-        for (let i = 2; i >= 0; i--) if (bs[i]) adv(i, 3, true); this.runIn({ id: b.id, rp: p.id }, ev, true); mv(b.id, 0, 4);
+        this.hrun = 1; for (let i = 2; i >= 0; i--) if (bs[i]) adv(i, 3, true); this.runIn({ id: b.id, rp: p.id }, ev, true); this.hrun = 0; mv(b.id, 0, 4);
         const dist = Math.round(B.d); ev.res = 'HR'; ev.hit = 1; ev.ball = { t: 'HR', a, d: dist, pos: a < -14 ? 'LF' : a > 14 ? 'RF' : 'CF', ev: ev0, la: la0, xb };
         ev.tx = `${b.nm}, ${G.dirK(a)} 담장을 넘기는 ${run === 4 ? '만루 홈런!!' : run > 1 ? run + '점 홈런!' : '솔로 홈런!'} 비거리 ${dist}미터.`; return this.done(ev, 1);
       }
@@ -206,6 +207,7 @@
       if (ty === 'GB') {
         const can = run1 && this.outs < 2, dp = can && !tac.hr && !tac.infin && r.f() < clamp(.5 - (br.spd - 50) * .006 + (dv - 50) * .003 - (Math.abs(a) > 38 ? .2 : 0), .15, .75);
         if (dp) { this.out(2); this.fo(def.f['1B'], 'po'); this.fo(def.f[pos === 'SS' || pos === '3B' ? '2B' : 'SS'], 'po'); this.fo(def.f[pos === 'SS' || pos === '3B' ? '2B' : 'SS'], 'a'); this.fo(fid, 'a'); bs[0] = null; mv(run1.id, 1, 2, 1); mv(b.id, 0, 1, 1); bx.gdp++; ev.res = 'GDP'; if (this.outs < 3) { if (bs[2]) adv(2, 3, false); if (bs[1]) adv(1, 2); } ev.tx = `${G.POSK[pos]} 앞 땅볼, 병살타! 한꺼번에 아웃 둘.`; }
+        else if (can && tac.infin && run2 && run3) { this.out(); if (pos === 'C') this.fo(fid, 'po'); else { this.fo(fid, 'a'); this.fo(def.f.C, 'po'); } bs[2] = null; mv(run3.id, 3, 4, 1); adv(1, 2); adv(0, 1); bs[0] = { id: b.id, rp: run3.rp }; mv(b.id, 0, 1); ev.res = 'FC'; ev.tx = `${G.POSK[pos]} 앞 땅볼. 앞으로 나온 수비가 홈으로 던져 3루 주자 ${josa(this.P[run3.id].nm, '을', '를')} 잡았어요.`; }
         else if (can && !tac.hr && r.f() < .42) { this.out(); this.fo(fid, 'a'); this.fo(def.f[pos === 'SS' || pos === '3B' ? '2B' : 'SS'], 'po'); bs[0] = null; mv(run1.id, 1, 2, 1); if (bs[2] && this.outs < 3 && !tac.infin) adv(2, 3, true); if (bs[1]) adv(1, 2); bs[0] = { id: b.id, rp: run1.rp }; mv(b.id, 0, 1); ev.res = 'FC'; ev.tx = `${G.POSK[pos]} 앞 땅볼. 1루 주자가 2루에서 아웃되고 ${josa(b.nm, '은', '는')} 1루에 살아요.`; }
         else {
           this.out(); if (pos === '1B') this.fo(fid, 'po'); else { this.fo(fid, 'a'); this.fo(def.f['1B'], 'po'); } mv(b.id, 0, 1, 1);
@@ -214,8 +216,9 @@
         }
       } else {
         this.out(); this.fo(fid, 'po'); mv(b.id, 0, 1, 1);
+        if (tac.hr && run1 && !run2 && ty === 'LD' && this.outs < 3 && r.f() < .55) { bs[0] = null; this.out(); this.fo(def.f['1B'], 'po'); mv(run1.id, 1, 1, 1); ev.dbl = run1.id; }
         if (ty === 'FB' && this.outs < 3) { if (bs[2] && r.f() < .74 + (this.P[run3.id].r.spd - 50) * .008 + clamp((ev.ball.d - 88) * .012, -.9, .3) - (F.r.arm - 50) * .006) { adv(2, 3, true); bx.ab--; bx.sf++; ev.res = 'SF'; } if (bs[1] && !bs[2] && a > -10 && r.f() < .22) adv(1, 2); }
-        ev.tx = ev.res === 'SF' ? `${G.POSK[pos]} 쪽 깊은 뜬공. 3루 주자가 태그업해서 득점! 희생플라이.` : ty === 'LD' ? `${b.nm}의 잘 맞은 타구가 ${G.POSK[pos]} ${F.nm}의 글러브로 빨려 들어가요.` : ty === 'PU' ? `${b.nm}, ${G.POSK[pos]} 뜬공으로 물러나요.` : `${G.POSK[pos]} ${F.nm}, 뒤로 물러나며 뜬공을 잡아요.`;
+        ev.tx = ev.res === 'SF' ? `${G.POSK[pos]} 쪽 깊은 뜬공. 3루 주자가 태그업해서 득점! 희생플라이.` : ty === 'LD' ? `${b.nm}의 잘 맞은 타구가 ${G.POSK[pos]} ${F.nm}의 글러브로 빨려 들어가요.${ev.dbl ? ` 뛰던 ${josa(this.P[ev.dbl].nm, '은', '는')} 돌아오지 못해 함께 아웃.` : ''}` : ty === 'PU' ? `${b.nm}, ${G.POSK[pos]} 뜬공으로 물러나요.` : `${G.POSK[pos]} ${F.nm}, 뒤로 물러나며 뜬공을 잡아요.`;
       }
       return this.done(ev, 1);
     }

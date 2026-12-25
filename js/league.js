@@ -12,7 +12,7 @@
   G.mkt = (w) => w <= 0 ? .4 + Math.max(-.1, w * .05) : .4 + 1.1 * w + .36 * w * w;
   G.warOf = (L, p, r) => Math.max(-1, G.war(p, L.base, r)) * (p.fo ? 1 : 1);
   G.fairPay = (L, p) => { const w = G.warOf(L, p), m = G.mkt(w); if (p.fo) return Math.max(4, m * .95); if (p.sv < G.YSV) return Math.max(.3, m * (.16 + .13 * p.sv)); return Math.max(.4, m * (p.age > 34 ? .8 : 1)); };
-  G.payroll = (L, t) => sum(t.ros, i => L.P[i].ct.s);
+  G.payroll = (L, t) => sum(t.ros, i => L.P[i].ct.y > 0 ? L.P[i].ct.s : 0) + (t.dd || 0);   // dd: 내보낸 선수에게 올해 남은 돈
   G.invCost = (t) => sum(Object.values(t.inv), v => [0, 2, 4, 7, 11, 16][v]);
   G.room = (L, t) => t.bud - G.payroll(L, t) - G.invCost(t) - (G.stCost ? G.stCost(L, t) : 0);
 
@@ -184,7 +184,7 @@
   G.playOne = (L, a, h, post) => { const g = new G.Game(L, a, h, { post }); while (!g.over) { g.aiSubs(); const e = g.step(); if (e.walk) g.log.walk = e.b; } return g; };
   // mine: 직접 지휘해서 끝낸 내 경기(있으면 그 결과를 씀)
   G.simDay = (L, mine) => {
-    if (L.phase !== 'season') return; const games = L.sched[L.day], r = L.rng, out = [];
+    if (L.phase !== 'season') return; const games = L.sched[L.day], r = L.rng, out = []; if (mine && !games.some(x => x[0] === mine.tid[0] && x[1] === mine.tid[1])) return;
     for (const [a, h] of games) {
       const me = a === L.me || h === L.me; const g = me && mine ? mine : G.playOne(L, a, h);
       G.applyGame(L, g); for (const s of g.s) if (s.t.riN != null) { s.t.ri = s.t.riN; s.t.riN = null; } G.newsGame(L, g); out.push([a, h, g.res.sa, g.res.sh, g.inn, g.res.w || 0, g.res.l || 0, g.res.s || 0, g.res.att]); if (me) L.lastBox = G.boxOf(g); else if (L.co) for (const t of [a, h]) if (G.hum(L, t)) G.seatOf(L, t).st.lastBox = G.boxOf(g);
