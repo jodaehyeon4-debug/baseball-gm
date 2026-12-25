@@ -1,5 +1,5 @@
 // 접근법과 배합에 늘 이기는 답이 없는지, 선수 값어치 셈이 실제 결과와 맞는지
-import load from './load.mjs'; const G = load(['core','players','game','league']); const L=G.newLeague({seed:9,me:0,len:60});
+import load from './load.mjs'; const G = load(['core','players','game','league']); const L=G.newLeague({seed:9,me:0,len:72});
 const hs=Object.values(L.P).filter(p=>p.tid>=0&&!G.isP(p)&&p.lv===1),n={},gain=[];
 for(const b of hs){const v=Object.keys(G.APR).map(a=>[a,G.trial(L,b,null,{ap:a,n:9000}).woba]).sort((x,y)=>y[1]-x[1]);n[v[0][0]]=(n[v[0][0]]||0)+1;gain.push(v[0][1]-v.find(x=>x[0]==='')[1])}
 console.log('가장 좋은 접근법',n,'평균 이득',(gain.reduce((a,b)=>a+b)/gain.length).toFixed(4),'최대',Math.max(...gain).toFixed(3));

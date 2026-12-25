@@ -9,7 +9,7 @@
   const NEAR = { x: 0, y: -17, z: 7, tx: 0, ty: 19, tz: .8, f: 1.12 }, WIDE = { x: 0, y: -26, z: 15, tx: 0, ty: 23, tz: 0, f: 1.18 };
   G.Park = class {
     constructor(cv, home, away) {
-      this.cv = cv; this.c = cv.getContext('2d'); this.h = G.CLUBS[home.id]; this.a = G.CLUBS[away.id]; this.dome = home.id === 5; this.cam = { ...NEAR }; this.want = { ...this.cam }; this.act = []; this.run = []; this.ball = null; this.t = 0; this.fan = home.fan; this.half = 0;
+      this.cv = cv; this.c = cv.getContext('2d'); this.h = G.CLUBS[home.id]; this.a = G.CLUBS[away.id]; this.dome = !!this.h.dome; this.cam = { ...NEAR }; this.want = { ...this.cam }; this.act = []; this.run = []; this.ball = null; this.t = 0; this.fan = home.fan; this.half = 0;
       const r = new G.Rng(home.id * 99 + 7); this.seats = []; for (let i = 0; i < 40; i++) for (let j = 0; j < 9; j++) this.seats.push([i, j, r.f(), r.f()]); this.flash = [];
       this.stars = Array.from({ length: 60 }, () => [r.f(), r.f(), r.f()]); this.resize();
     }

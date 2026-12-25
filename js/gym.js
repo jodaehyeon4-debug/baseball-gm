@@ -2,9 +2,9 @@
 {
   const { clamp } = G, U = G.ui, A = U.act, S = U.scr; let R = null, M = null, Y = null, raf = 0, last = 0, dirty = 1, slow = 0;
   const HEX = ['#2f6fd0', '#5b86b8', '#8b8b8b', '#c8743f', '#d43d2a'];
-  const CL = [['Waves', 'W'], ['Wolves', 'W'], ['Blaze', 'B'], ['Anchors', 'A'], ['Snowfox', 'F'], ['Cranes', 'C']];
+  const CL = [['Kia', 'K'], ['Samsung', 'S'], ['Lg', 'L'], ['Kt', 'K'], ['Doosan', 'D'], ['Hanwha', 'H'], ['Nc', 'N'], ['Kiwoom', 'K'], ['Lotte', 'L'], ['Ssg', 'S']];
   const team = (t) => { const c = G.CLUBS[t] || G.CLUBS[0], lt = parseInt(c.c1.slice(1), 16), pale = parseInt(c.c2.slice(1, 3), 16) > 200 && parseInt(c.c2.slice(5), 16) > 180; return { id: 'c' + t, name: c.nick, short: c.nick, mark: CL[t][0], letter: CL[t][1], main: c.c1, accent: pale ? '#c9ccd4' : c.c2, jersey: '#fbfbf8', pants: '#fbfbf8', ink: c.c1, edge: pale ? '#d5d8de' : c.c2, num: c.c1 }; };
-  const look = (p, t = p.tid) => ({ team: team(t), name: p.nm.split(' ').pop(), num: p.no || 1, tone: p.fo ? ['#8c6650', '#c79a7c', '#ffffff'][p.id % 3] : ['#ffffff', '#fbeadc', '#efd6c2'][p.id % 3], scale: clamp(p.ht / 183, .94, 1.08), sleeve: p.id % 2 });
+  const look = (p, t = p.tid) => ({ team: team(t), name: p.nm.split(' ').pop(), num: p.no || 1, tone: p.fo && !p.aq ? ['#8c6650', '#c79a7c', '#ffffff'][p.id % 3] : ['#ffffff', '#fbeadc', '#efd6c2'][p.id % 3], scale: clamp(p.ht / 183, .94, 1.08), sleeve: p.id % 2 });
   const clip = (p) => G.isP(p) ? M.pitchClip(G.sty(p).aa) : ['Swing_A', 'Swing_C', 'Swing_B', 'Swing_Low'][p.id % 4];
   const left = (p) => G.isP(p) ? p.t === 'L' : p.b === 'L';
   const $g = (s) => $('#gym ' + s), CK = () => G.CHK[Y.kind], lv = (v) => v < 50 ? 'lo' : v < 68 ? 'md' : '';
@@ -115,7 +115,7 @@
   // --- 노림수: 볼카운트에 맞춰 노릴 자리를 정하고, 칠지 참을지 고름 ---
   const CN = [[[0, 0], [1, 0], [2, 0], [2, 1], [3, 1]], [[0, 2], [1, 2], [2, 2]]];
   const app0 = () => {
-    pay(); const p = Y.p; stage(bads(G.form(p))); R.showLines(false); R.setFly(null); R.clearDots(); const O = Y.O = { hot: G.hot(p), sel: [], i: 0, q: [], st: 'pick' }; Y.fix = 1; Y.play = 0; Y.anim = 1; R.still(); const foeT = (Y.L.me + 1 + Math.floor(Math.random() * 5)) % 6, fp = Y.L.P[Y.L.teams[foeT].rot[0]] || Y.p; O.fp = fp; R.foe(look(fp, foeT), fp.t === 'L', G.sty(fp)); O.ks = Object.keys(fp.pt).sort((a, b) => fp.pt[b] - fp.pt[a]).slice(0, 4);
+    pay(); const p = Y.p; stage(bads(G.form(p))); R.showLines(false); R.setFly(null); R.clearDots(); const O = Y.O = { hot: G.hot(p), sel: [], i: 0, q: [], st: 'pick' }; Y.fix = 1; Y.play = 0; Y.anim = 1; R.still(); const foeT = (Y.L.me + 1 + Math.floor(Math.random() * 9)) % 10, fp = Y.L.P[Y.L.teams[foeT].rot[0]] || Y.p; O.fp = fp; R.foe(look(fp, foeT), fp.t === 'L', G.sty(fp)); O.ks = Object.keys(fp.pt).sort((a, b) => fp.pt[b] - fp.pt[a]).slice(0, 4);
     const [x, y] = M.uv(1.2, .12 * Y.sg); R.look({ x, y, h: .98, az: 0, el: .055, d: 5.4, f: 30 }, 1); views(); O.rate = U.easy() ? .42 : .55;
     const seq = [0, 0, 1, 0, 1, 0]; for (let i = 5; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [seq[i], seq[j]] = [seq[j], seq[i]]; } O.cn = seq.map(s => CN[s][Math.floor(Math.random() * CN[s].length)]);
     cells(); cap('빨간 칸일수록 잘 치는 자리예요. 노릴 자리를 고르세요.'); Y.panel = appP; Y.bar = appB; Y.tick = null; side(); ctl();

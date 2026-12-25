@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 
 export const TEAMS = {
-  home: { id: 'home', name: '섬진강 웨이브스', short: '웨이브스', mark: 'Waves', letter: 'W', main: '#12305e', accent: '#e4572e', jersey: '#ffffff', pants: '#ffffff', ink: '#12305e', edge: '#e4572e', num: '#12305e' },
-  away: { id: 'away', name: '지리산 울브스', short: '울브스', mark: 'Wolves', letter: 'W', main: '#8f1d2c', accent: '#1d1f24', jersey: '#c9ccd1', pants: '#c9ccd1', ink: '#8f1d2c', edge: '#ffffff', num: '#8f1d2c' },
+  home: { id: 'home', name: '홈 팀', short: '홈', mark: 'Home', letter: 'W', main: '#12305e', accent: '#e4572e', jersey: '#ffffff', pants: '#ffffff', ink: '#12305e', edge: '#e4572e', num: '#12305e' },
+  away: { id: 'away', name: '원정 팀', short: '원정', mark: 'Away', letter: 'W', main: '#8f1d2c', accent: '#1d1f24', jersey: '#c9ccd1', pants: '#c9ccd1', ink: '#8f1d2c', edge: '#ffffff', num: '#8f1d2c' },
   ump: { id: 'ump', name: '심판', main: '#101216', accent: '#8d939c', jersey: '#2a3b57', pants: '#4a4e57', ink: '#ffffff', edge: '#101216', num: '#ffffff' },
 };
 

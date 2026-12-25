@@ -17,7 +17,7 @@
     // L 리그, a 원정, h 홈 구단 번호, o: {rng, post, user: 직접 지휘하는 편(0 원정, 1 홈, null)}
     constructor(L, a, h, o = {}) {
       this.L = L; this.r = o.rng || L.rng; this.post = !!o.post; this.user = o.user ?? null; this.tid = [a, h]; this.P = L.P;
-      const park = L.teams[h]; this.air = 1 + Math.log(park.hr) * .07; this.lhit = Math.log(park.hit) * 1.3 + (L.tune || 0); this.xb = {}; this.xp = {};
+      const park = L.teams[h]; this.air = 1.016 + Math.log(park.hr) * .07; this.lhit = Math.log(park.hit) * 1.3 + .035 + (L.tune || 0); this.xb = {}; this.xp = {};
       this.inn = 1; this.half = 0; this.outs = 0; this.bases = [null, null, null]; this.score = [0, 0]; this.line = [[], []]; this.over = false; this.box = {}; this.pbox = {}; this.fbox = {};
       this.err = [0, 0]; this.log = []; this.phantom = 0; this.wpH = [.52]; this.lead = null; this.cnt = 0;
       const sp = [G.pickSP(L, L.teams[a], this.post), G.pickSP(L, L.teams[h], this.post)];

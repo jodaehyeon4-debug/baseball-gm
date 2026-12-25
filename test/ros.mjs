@@ -1,0 +1,4 @@
+// 실제 선수를 옮긴 결과 보기: 구단마다 능력이 높은 선수, 전력, 연봉
+import load from './load.mjs'; const G = load(); const L = G.newLeague({ seed: +process.argv[2] || 5, me: 0, len: 144 }); console.log(G.LG26, L.base);
+for (const t of L.teams) { const a = G.ros(L, t).map(p => [p, G.val(L, p)]).sort((a, b) => b[1] - a[1]), f = x => x.slice(0, 13).map(([p, v]) => `${p.nm}${v}/${G.pot(p, L.base)}(${p.pos} ${p.ct.s})`).join(' '); console.log('\n' + t.nick, 'WAR', G.power(L, t).toFixed(1), '명단', t.ros.length, '연봉', G.payroll(L, t).toFixed(0), '예산', t.bud, '여유', G.room(L, t).toFixed(1), '목표', t.goal); console.log(' 투', f(a.filter(x => G.isP(x[0])))); console.log(' 타', f(a.filter(x => !G.isP(x[0])))); }
+if (process.argv[3]) for (const p of Object.values(L.P).filter(p => process.argv[3].split(',').includes(p.nm))) console.log(p.nm, p.age, p.vel, Object.entries(p.r).map(([k, v]) => k + Math.round(v)).join(' '), p.y26);

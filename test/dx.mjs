@@ -1,6 +1,6 @@
 // 직접 승부를 하다 나오기, 이어서 하기, 한 경기를 섞어서 끝까지: node test/dx.mjs 씨앗
 import { open } from './pw.mjs'; const x = await open(1100, 620), p = x.p, ev = (f, a) => p.evaluate(f, a), seed = +process.argv[2] || 1;
-await ev(s => { document.fonts.load = async () => []; const L = G.newLeague({ seed: s, me: 0, len: 30, mode: s % 2 ? 'gm' : 'mg' }); G.mkDraft(L); G.ui.enter(L); L.opt.live = { md: 'all', sp: 4, ap: 1 }; G.ui.act.live(); }, seed);
+await ev(s => { document.fonts.load = async () => []; const L = G.newLeague({ seed: s, me: 0, len:36, mode: s % 2 ? 'gm' : 'mg' }); G.mkDraft(L); G.ui.enter(L); L.opt.live = { md: 'all', sp: 4, ap: 1 }; G.ui.act.live(); }, seed);
 const idle = () => p.waitForFunction(() => { const V = G.ui.V(); return !V || !V.busy; }, null, { timeout: 20000 }); let duels = 0, quits = 0, tacs = 0, bad = [];
 for (let k = 0; k < 400; k++) { await idle(); const st = await ev(() => G.ui.V().g.over); if (st) break;
   if (duels < 14 && k % 3 === 0) { duels++; await ev(() => { window._r = window._r || requestAnimationFrame.bind(window); window.requestAnimationFrame = window._r; document.querySelector('[data-a=lduel]').click(); }); await p.waitForFunction(() => { const y = G.ui.gy().Y; return y && !y.busy; }, null, { timeout: 60000 });

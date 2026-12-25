@@ -1,36 +1,36 @@
 // 리그: 만들기, 선수단 짜기, 일정, 하루 진행, 기록, 돈, 소식
 {
   const { clamp, by, sum, josa } = G;
-  G.ACT = 28; G.CAP = 42; G.FOMAX = 3; G.YSV = 6;   // 1군 수, 전체 수, 외국인, 구단이 보유하는 햇수
-  G.PER = { 30: 5, 60: 10, 120: 20 };                // 한 달로 치는 경기일 수
+  G.ACT = 29; G.CAP = 68; G.FOMAX = 3; G.AQMAX = 1; G.YSV = 8;   // 1군 수, 전체 수, 외국인, 아시아쿼터, 자유계약까지 뛰어야 하는 햇수
+  G.PER = { 36: 6, 72: 12, 144: 24 };                // 한 달로 치는 경기일 수
   G.act = (L, t) => t.act.map(i => L.P[i]);
   G.ros = (L, t) => t.ros.map(i => L.P[i]);
-  G.addTo = (L, p, tid) => { G.drop(L, p); p.tid = tid; const t = L.teams[tid]; t.ros.push(p.id); p.lv = 2; let n; const used = new Set(t.ros.map(i => L.P[i].no)); for (let k = 0; k < 200; k++) { n = G.isP(p) ? L.rng.i(11, 69) : L.rng.i(0, 67); if (!used.has(n)) break; } p.no = n; if (p.tr0) p.tr0 = 0; };
+  G.addTo = (L, p, tid) => { G.drop(L, p); p.tid = tid; const t = L.teams[tid]; t.ros.push(p.id); p.lv = 2; let n; const used = new Set(t.ros.map(i => i === p.id ? -1 : L.P[i].no)); for (let k = 0; k < 200; k++) { n = G.isP(p) ? L.rng.i(11, 69) : L.rng.i(0, 67); if (!used.has(n)) break; } p.no = n; if (p.tr0) p.tr0 = 0; };
   G.drop = (L, p) => { if (p.tid >= 0) { const t = L.teams[p.tid]; t.ros = t.ros.filter(i => i !== p.id); t.act = t.act.filter(i => i !== p.id); } L.fa = L.fa.filter(i => i !== p.id); p.tid = -1; };
+  // 외국인 선수 셋, 아시아쿼터 하나. out은 나갈 선수, inn은 이미 들어오기로 한 선수
+  G.foN = (L, t, aq, out = []) => { let n = 0; for (const i of t.ros) if (L.P[i].fo && !!L.P[i].aq === !!aq && !out.includes(i)) n++; return n; };
+  G.foOver = (L, t, out, inn) => [0, 1].some(q => { const k = inn.filter(i => L.P[i].fo && !!L.P[i].aq === !!q).length; return k && G.foN(L, t, q, out) + k > (q ? G.AQMAX : G.FOMAX); });
+  G.foTx = `외국인 선수는 ${G.FOMAX}명, 아시아쿼터는 ${G.AQMAX}명까지예요.`;
   G.val = (L, p) => G.ovr(p, L.base);                 // 지금 실력(진짜 값)
   // 시장 연봉(억)
   G.mkt = (w) => w <= 0 ? .4 + Math.max(-.1, w * .05) : .4 + 1.1 * w + .36 * w * w;
   G.warOf = (L, p, r) => Math.max(-1, G.war(p, L.base, r)) * (p.fo ? 1 : 1);
-  G.fairPay = (L, p) => { const w = G.warOf(L, p), m = G.mkt(w); if (p.fo) return Math.max(4, m * .95); if (p.sv < G.YSV) return Math.max(.3, m * (.16 + .13 * p.sv)); return Math.max(.4, m * (p.age > 34 ? .8 : 1)); };
+  G.fairPay = (L, p) => { const w = G.warOf(L, p), m = G.mkt(w); if (p.fo) return Math.max(p.aq ? 1.5 : 4, m * .95); if (p.sv < G.YSV) return Math.max(.3, m * (.16 + .115 * p.sv)); return Math.max(.4, m * (p.age > 34 ? .8 : 1)); };
   G.payroll = (L, t) => sum(t.ros, i => L.P[i].ct.y > 0 ? L.P[i].ct.s : 0) + (t.dd || 0);   // dd: 내보낸 선수에게 올해 남은 돈
   G.invCost = (t) => sum(Object.values(t.inv), v => [0, 2, 4, 7, 11, 16][v]);
   G.room = (L, t) => t.bud - G.payroll(L, t) - G.invCost(t) - (G.stCost ? G.stCost(L, t) : 0);
 
   G.newLeague = (o) => {
-    const L = { v: 1, seed: o.seed >>> 0, yr: o.yr || 2027, day: 0, phase: 'season', me: o.me, set: { len: o.len || 60, mode: o.mode || 'gm', open: 0, dh: 1 }, nid: 1, P: {}, fa: [], names: new Set(), base: { ...G.BASE0 }, mail: [], news: [], hist: [], rec: {}, log: [], hof: [], opt: { lu: 1, ros: 1, pit: 1 }, gm: o.gm || '단장' };
+    const L = { v: 2, seed: o.seed >>> 0, yr: o.yr || 2027, day: 0, phase: 'season', me: o.me, set: { len: o.len || 72, mode: o.mode || 'gm', open: 0, dh: 1 }, nid: 1, P: {}, fa: [], names: new Set(), base: { ...G.BASE0 }, mail: [], news: [], hist: [], rec: {}, log: [], hof: [], opt: { lu: 1, ros: 1, pit: 1 }, gm: o.gm || '단장' };
     L.rng = new G.Rng(L.seed); const r = L.rng;
-    L.teams = G.CLUBS.map((c, id) => ({ id, ...c, ros: [], act: [], w: 0, l: 0, d: 0, rs: 0, ra: 0, l10: [], hw: 0, hl: 0, stk: 0, inv: { sc: 3, dv: 3, md: 3, mk: 3 }, fan: 50 + r.i(-6, 6), trust: 60, cash: 0, bud: 0, plan: 'mid', rot: [], ri: 0, pen: null, ag: +(.75 + r.f() * .6).toFixed(2), ttl: 0, h2h: [0, 0, 0, 0, 0, 0] }));
+    L.teams = G.CLUBS.map((c, id) => ({ id, ...c, ros: [], act: [], w: 0, l: 0, d: 0, rs: 0, ra: 0, l10: [], hw: 0, hl: 0, stk: 0, inv: { sc: 3, dv: 3, md: 3, mk: 3 }, fan: 50 + r.i(-6, 6), trust: 60, cash: 0, bud: 0, plan: 'mid', rot: [], ri: 0, pen: null, ag: +(.75 + r.f() * .6).toFixed(2), ttl: 0, h2h: G.CLUBS.map(() => 0) }));
     for (const t of L.teams) {
-      const q = r.n(0, 2.1);
-      const slots = [['SP', 5, 3], ['RP', 8, 1.5], ['C', 2, 0], ['1B', 1, 2], ['2B', 1, 2], ['3B', 1, 2], ['SS', 1, 2], ['LF', 1, 2], ['CF', 1, 2], ['RF', 1, 2], ['DH', 1, 1], ['SS', 1, -4], ['2B', 1, -4], ['3B', 1, -3], ['CF', 1, -4], ['LF', 1, -3], ['SP', 3, -5], ['RP', 4, -6], ['C', 1, -6], ['1B', 1, -5], ['RF', 1, -5], ['SS', 1, -7]];
-      for (const [pos, n, d] of slots) for (let i = 0; i < n; i++) { const young = d <= -5; const p = G.mkPlayer(L, r, { pos: pos, age: young ? r.i(19, 25) : clamp(Math.round(r.n(27.5, 3.6)), 21, 37), q: q + (young ? 1 : d + 1) }); G.addTo(L, p, t.id); }
-      for (const pos of [['SP'], ['SP'], ['1B', 'LF', 'RF']]) { const p = G.mkPlayer(L, r, { pos: r.pick(pos), age: r.i(26, 32), fo: 1, q: 8, sd: 5.5 }); G.addTo(L, p, t.id); }
-      for (const p of G.ros(L, t)) { p.sv = p.fo ? r.i(0, 1) : clamp(p.age - r.i(19, 23), 0, 15); p.ct = { y: p.fo ? 1 : p.sv >= G.YSV ? r.i(1, 4) : 1, s: +(G.fairPay(L, p) * (p.sv >= G.YSV ? r.n(1, .18) : 1)).toFixed(2) }; p.ct.s = Math.max(.3, p.ct.s); }
+      G.realTeam(L, r, t);
     }
-    for (let i = 0; i < 26; i++) { const p = G.mkPlayer(L, r, { pos: r.pick(['SP', 'RP', 'RP', 'C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF']), age: r.i(25, 35), q: -5 }); p.sv = clamp(p.age - 22, 0, 12); L.fa.push(p.id); p.ct = { y: 0, s: 0 }; }
+    G.realFA(L, r);
     for (const t of L.teams) { G.autoRoster(L, t); }
     G.rebase(L);
-    for (const t of L.teams) { t.bud = Math.round(117 + 48 * t.mkt + r.n(0, 3)); const f = clamp((t.bud - G.invCost(t) - r.i(9, 17)) / G.payroll(L, t), .6, 1.6); for (const p of G.ros(L, t)) p.ct.s = Math.max(.3, +(p.ct.s * f).toFixed(2)); G.setPlan(L, t); G.autoRoster(L, t); }
+    G.level(L); for (const t of L.teams) G.autoRoster(L, t); G.rebase(L); G.realPay(L, r); for (const t of L.teams) { G.setPlan(L, t); G.autoRoster(L, t); }
     if (G.fixL) G.fixL(L); G.newSeason(L, true);
     return L;
   };
@@ -46,17 +46,17 @@
     // 능력 눈금이 해마다 부풀지 않게 첫해 평균 쪽으로 조금씩 당김
     if (!L.base0) L.base0 = { ...L.base }; else if (L.hist.length) for (const k in L.base0) { const d = clamp((L.base0[k] - L.base[k]) * .5, -1.5, 1.5); L.base[k] += d; for (const id in L.P) { const p = L.P[id]; if (p.r[k] != null) { p.r[k] = clamp(p.r[k] + d, 20, 80); p.p[k] = clamp(p.p[k] + d, 20, 80); } } }
   };
-  G.setPlan = (L, t) => { const rank = L.teams.slice().sort(by(x => G.power(L, x))).indexOf(t), age = sum(G.act(L, t), p => p.age) / Math.max(1, t.act.length); t.plan = rank <= 1 ? 'win' : rank >= 4 && age < 29.5 ? 'build' : 'mid'; };
+  G.setPlan = (L, t) => { const rank = L.teams.slice().sort(by(x => G.power(L, x))).indexOf(t), age = sum(G.act(L, t), p => p.age) / Math.max(1, t.act.length); t.plan = rank <= 2 ? 'win' : rank >= 7 && age < 29.5 || rank >= 9 ? 'build' : 'mid'; };
   G.power = (L, t) => { const a = G.act(L, t); return sum(a.filter(p => !G.isP(p)).map(p => G.war(p, L.base)).sort((x, y) => y - x).slice(0, 10), x => x) + sum(a.filter(G.isP).map(p => G.war(p, L.base)).sort((x, y) => y - x).slice(0, 10), x => x); };
 
-  // --- 1군 짜기: 투수 14(선발 5~6), 야수 14, 자리마다 볼 사람 ---
+  // --- 1군 짜기: 투수 14(선발 5~6), 야수 15, 자리마다 볼 사람 ---
   G.autoRoster = (L, t) => {
     const ok = G.ros(L, t).filter(p => !(p.inj > 12)), v = p => G.val(L, p) + (p.fo ? 3 : 0) - (p.inj ? 6 : 0) + (p.lock === 1 ? 40 : p.lock === 2 ? -40 : 0);
     const sp = ok.filter(p => p.pos === 'SP').sort(by(v)), rp = ok.filter(p => p.pos === 'RP').sort(by(v)), h = ok.filter(p => !G.isP(p)).sort(by(v)); const pick = [];
     pick.push(...sp.slice(0, 5)); const long = sp.slice(5, 7); pick.push(...rp.concat(long).sort(by(v)).slice(0, 9)); while (pick.length < 14) { const x = sp.concat(rp).find(p => !pick.includes(p)); if (!x) break; pick.push(x); }
     const hs = h.filter(p => p.pos === 'C').slice(0, 2); for (const pos of ['SS', 'CF', '2B', '3B', '1B', 'LF', 'RF']) { const c = h.filter(p => !hs.includes(p)).sort(by(p => G.batRuns(p, L.base) * .5 + G.defAt(p, pos)))[0]; if (c) hs.push(c); }
     if (!hs.some(p => p.pos !== 'SS' && G.defAt(p, 'SS') > 38)) { const c = h.filter(p => !hs.includes(p)).sort(by(p => G.defAt(p, 'SS')))[0]; if (c) hs.push(c); }
-    for (const p of h) { if (hs.length >= 14) break; if (!hs.includes(p) && p.pos !== 'C') hs.push(p); } for (const p of h) { if (hs.length >= 14) break; if (!hs.includes(p)) hs.push(p); }
+    for (const p of h) { if (hs.length >= 15) break; if (!hs.includes(p) && p.pos !== 'C') hs.push(p); } for (const p of h) { if (hs.length >= 15) break; if (!hs.includes(p)) hs.push(p); }
     t.act = pick.concat(hs).map(p => p.id); for (const p of G.ros(L, t)) p.lv = t.act.includes(p.id) ? 1 : 2;
     G.setPit(L, t);
   };
@@ -114,17 +114,18 @@
 
   // --- 시즌 ---
   G.newSeason = (L, first) => {
-    const r = L.rng, n = 6, rounds = []; const ids = r.shuffle([0, 1, 2, 3, 4, 5]);
-    for (let k = 0; k < 5; k++) { const a = [ids[0]].concat(ids.slice(1).map((_, i) => ids[1 + (i + k) % 5])), g = []; for (let i = 0; i < 3; i++) g.push((k + i) % 2 ? [a[i], a[n - 1 - i]] : [a[n - 1 - i], a[i]]); rounds.push(g); }
-    L.sched = []; for (let c = 0; c < L.set.len / 15; c++) for (const g of rounds) for (let s = 0; s < 3; s++) L.sched.push(g.map(([a, h]) => c % 2 ? [h, a] : [a, h]));
+    const r = L.rng, n = L.teams.length, rounds = []; const ids = r.shuffle(L.teams.map(t => t.id));
+    for (let k = 0; k < n - 1; k++) { const a = [ids[0]].concat(ids.slice(1).map((_, i) => ids[1 + (i + k) % (n - 1)])), g = []; for (let i = 0; i < n / 2; i++) g.push((k + i) % 2 ? [a[i], a[n - 1 - i]] : [a[n - 1 - i], a[i]]); rounds.push(g); }
+    // 상대마다 144경기면 16번(3연전 넷, 2연전 둘), 72경기면 8번, 36경기면 4번
+    L.sched = []; ({ 36: [2, 2], 72: [3, 2, 3], 144: [3, 3, 3, 3, 2, 2] })[L.set.len].forEach((ser, c) => { for (const g of rounds) for (let s = 0; s < ser; s++) L.sched.push(g.map(([a, h]) => c % 2 ? [h, a] : [a, h])); });
     L.day = 0; L.gd = 0; L.phase = 'season'; L.res = []; L.post = null; L.log = []; L.stand = [];
-    for (const t of L.teams) { Object.assign(t, { w: 0, l: 0, d: 0, rs: 0, ra: 0, l10: [], hw: 0, hl: 0, stk: 0, ri: 0, rev: 0, att: 0, hg: 0, h2h: [0, 0, 0, 0, 0, 0] }); }
+    for (const t of L.teams) { Object.assign(t, { w: 0, l: 0, d: 0, rs: 0, ra: 0, l10: [], hw: 0, hl: 0, stk: 0, ri: 0, rev: 0, att: 0, hg: 0, h2h: L.teams.map(() => 0) }); }
     for (const id in L.P) { const p = L.P[id]; p.fat = 0; p.ls = -9; p.bl = undefined; { const o = p.st[L.yr - 2]; if (o) { delete o.x; delete o.y; } } if (p.tid >= 0) p.st[L.yr] = { t: p.tid }; p.d0 = null; }
     G.rebase(L); for (const t of L.teams) { G.setPlan(L, t); G.fixTeam(L, t); if (!G.hum(L, t.id)) G.autoRoster(L, t); G.goal(L, t); } if (G.aiAp) G.aiAp(L);
   };
-  G.goal = (L, t) => { const rank = L.teams.slice().sort(by(x => G.power(L, x))).indexOf(t) + 1; t.goal = rank <= 1 ? 2 : rank <= 3 ? 3 : rank <= 4 ? 4 : 5; };
+  G.goal = (L, t) => { const rank = L.teams.slice().sort(by(x => G.power(L, x))).indexOf(t) + 1; t.goal = rank <= 2 ? 2 : rank <= 5 ? 3 : rank <= 8 ? 4 : 5; };
   // 경기일 번호를 달력 날짜로
-  G.dateOf = (L, d) => { const per = { 30: 2, 60: 3, 120: 6 }[L.set.len], off = { 30: [6, 7], 60: [5, 6, 7], 120: [2, 3, 4, 5, 6, 7] }[L.set.len]; const start = new Date(L.yr, 3, 1); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); start.setDate(start.getDate() + Math.floor(d / per) * 7 + off[d % per] - 1); return start; };
+  G.dateOf = (L, d) => { const per = { 36: 2, 72: 3, 144: 6 }[L.set.len], off = { 36: [6, 7], 72: [5, 6, 7], 144: [2, 3, 4, 5, 6, 7] }[L.set.len]; const start = new Date(L.yr, 3, 1); start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); start.setDate(start.getDate() + Math.floor(d / per) * 7 + off[d % per] - 1); return start; };
   G.dstr = (L, d) => { const x = G.dateOf(L, d ?? L.day); return `${x.getMonth() + 1}월 ${x.getDate()}일 ${'일월화수목금토'[x.getDay()]}요일`; };
   G.stand = (L) => L.teams.slice().sort((a, b) => G.pct(b) - G.pct(a) || b.w - a.w || (b.rs - b.ra) - (a.rs - a.ra));
   G.pct = (t) => t.w + t.l ? t.w / (t.w + t.l) : 0;

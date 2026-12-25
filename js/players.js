@@ -20,8 +20,8 @@
   G.gapAt = (a) => a >= 27 ? 0 : [23, 20, 16.5, 13, 10, 7, 4.5, 2.6, 1.2][clamp(a - 18, 0, 8)];
 
   G.mkPlayer = (L, r, o) => {
-    const id = L.nid++, pit = o.pos === 'SP' || o.pos === 'RP', age = o.age;
-    const p = { id, nm: o.fo ? G.foName(r, L.names) : G.krName(r, L.names), age, fo: o.fo ? 1 : 0, pos: o.pos, b: 'R', t: 'R', r: {}, p: {}, no: 0, tid: -1, lv: 1, ct: { y: 0, s: 0.3 }, sv: 0, mor: 60, fat: 0, inj: 0, st: {}, tr: '' };
+    const who = o.nm ? { nm: o.nm } : G.pickWho(L, r, o); if (who.pos) o = { ...o, pos: who.pos, age: who.age ?? o.age, q: who.q ?? o.q }; const id = L.nid++, pit = o.pos === 'SP' || o.pos === 'RP', age = o.age;
+    const p = { id, nm: who.nm, age, fo: o.fo ? 1 : 0, pos: o.pos, b: 'R', t: 'R', r: {}, p: {}, no: 0, tid: -1, lv: 1, ct: { y: 0, s: 0.3 }, sv: 0, mor: 60, fat: 0, inj: 0, st: {}, tr: '' };
     const q = o.q || 0, sd = o.sd || 8.5, lose = G.gapAt(age) * (o.fo ? 0.3 : 1);
     const old = age > 31 ? Math.min(14, (age - 31) ** 1.35) : 0;
     if (pit) {
@@ -52,6 +52,7 @@
       p.pl = { [o.pos]: 100, ...(LEARN[o.pos] || {}) };
       for (const k in p.pl) if (k !== o.pos) p.pl[k] = Math.round(clamp(p.pl[k] + r.n(0, 14), 0, 100));
     }
+    if (o.aq) p.aq = 1; if (who.tr) G.color(p, who.tr);
     p.eth = clamp(Math.round(r.n(50, 15)), 10, 95);   // 성실함
     p.loy = clamp(Math.round(r.n(50, 15)), 10, 95);   // 팀 사랑
     p.dur = clamp(Math.round(r.n(50, 14)), 10, 95);   // 튼튼함

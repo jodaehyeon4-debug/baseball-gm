@@ -1,0 +1,3 @@
+// 예전 여섯 구단 저장이 있을 때의 첫 화면, 3D 훈련장의 새 구단 유니폼
+import { open } from './pw.mjs'; const x = await open(), { p } = x; await p.evaluate(async () => { await G.save.put('auto', { info: { tm: 2, yr: 2028, ph: 'off', at: 1 }, data: '{}' }); }); await p.reload(); await p.waitForTimeout(900); await x.shot('old'); console.log(await p.evaluate(async () => [document.querySelectorAll('[data-a=cont]').length, !!(await G.save.get('auto6'))]));
+await p.evaluate(() => { const L = G.newLeague({ seed: 9, me: 9, len: 36 }); G.mkDraft(L); G.ui.enter(L); const c = G.ros(L, L.teams[9]).find(q => q.nm === '최정'); G.ui.card(c.id); }); await p.waitForTimeout(300); await x.shot('card'); console.log(x.errs); await x.done();

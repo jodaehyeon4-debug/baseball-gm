@@ -1,3 +1,3 @@
 // 직접 승부에서 맞힘 정도(q)마다 안타가 되는 비율: node test/dq.mjs
-import load from './load.mjs'; const G = load(); const L = G.newLeague({ seed: 3, me: 0, len: 30 });
+import load from './load.mjs'; const G = load(); const L = G.newLeague({ seed: 3, me: 0, len:36 });
 for (const e of [null, 0]) for (const q of [.05, .25, .45, .65, .85, 1]) { let n = 0, h = 0, hr = 0; for (let k = 0; k < 60; k++) { const g = new G.Game(L, 0, 1 + k % 5, { r: G.rng ? undefined : undefined, seed: k + 1 }); let i = 0; while (!g.over && i++ < 90) { const v = g.step({ duel: { res: 'IP', seq: 'X', pts: 'ff', q, e } }); if (!v) break; n++; if (v.hit) h++; if (v.ball?.hr || /홈런/.test(v.tx)) hr++; } } console.log(e === null ? '던질 때' : '칠 때', q, (h / n).toFixed(3), hr, n); }

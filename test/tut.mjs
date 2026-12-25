@@ -1,0 +1,6 @@
+// 처음 안내를 직접 눌러 가며, 또 '다음'만 눌러 끝까지
+import { open } from './pw.mjs'; const [, , w = 1366, h = 768, mode = 'gm'] = process.argv; const x = await open(+w, +h), { p } = x, at = () => p.evaluate(() => G.ui.tutAt()), wt = ms => p.waitForTimeout(ms); let n = 0; const s = async () => { await wt(300); await x.shot(`tut${w}${mode}_${n++}`); };
+const clk = q => p.click(q, { timeout: 5000 }); await clk('[data-a=newgame]'); await clk(`[data-v="mode:${mode}"]`); await s(); await clk('[data-a=start]'); await s(); await clk('[data-a=tutn]'); await s();
+await clk('#nav [data-v=team]'); await s(); await clk('#view [data-a=pl]'); await s(); await clk('#modal .cl'); await clk('#nav [data-v=line]'); await s(); await clk('[data-a=tutn]'); if (mode === 'gm') { await s(); await clk('#nav [data-v=trade]'); await s(); await clk('[data-a=tutn]'); }
+await clk('#nav [data-v=home]'); await s(); await clk('#view [data-a=live]'); await s(); await clk('#ct .pri'); await wt(500); await s(); await clk('[data-a=tutn]'); await s(); await clk('[data-a=tutn]'); console.log('직접', w, mode, await at());
+await p.evaluate(() => { G.ui.liveOff(); G.ui.tut(); }); let k = 0; while (await at() != null && k++ < 20) await clk('[data-a=tutn]'); console.log('다음만', k, await at(), '다시 켜지지 않음', await p.evaluate(() => { G.ui.tutNew(); return G.ui.tutAt(); }), x.errs); await x.done();

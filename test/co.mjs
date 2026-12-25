@@ -1,7 +1,7 @@
 // 함께하는 리그: 파일 나눠 주기 → 손님이 이적·훈련·라인업 → 지시 글 → 반영 → 게임날, 한 시즌과 겨울까지
 import { open } from './pw.mjs'; const mode = process.argv[2] || 'gm', years = +process.argv[3] || 1, x = await open(1366, 768), p = x.p;
 const out = await p.evaluate(async ([mode, years]) => {
-  const U = G.ui, A = U.act, log = [], fails = [], ok = (c, m) => { if (!c) fails.push(m); }; let H = G.newCo({ seed: 77, me: 1, len: 30, n: 6, mode, nm: ['가은', '선생님', '', '나리', '다온', ''] }); U.enter(H); U.go('coop');
+  const U = G.ui, A = U.act, log = [], fails = [], ok = (c, m) => { if (!c) fails.push(m); }; let H = G.newCo({ seed: 77, me: 1, len:36, n: 6, mode, nm: ['가은', '선생님', '', '나리', '다온', '', '', '', '', ''] }); U.enter(H); U.go('coop');
   const st = { tr: 0, sign: 0, ev: 0, prop: 0, acc: 0, gym: 0, fa: 0, dw: 0, ext: 0 }, bad = [];
   const draw = () => { const v = document.querySelector('#view').innerHTML; ok(!/undefined|NaN|\[object/.test(v), 'draw ' + U.v + ' ' + (v.match(/.{40}(undefined|NaN|\[object).{20}/) || [''])[0]); };
   const client = async (file, t, k) => {
