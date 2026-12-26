@@ -115,7 +115,7 @@
   // --- 시즌 ---
   G.newSeason = (L, first) => {
     const r = L.rng, n = L.teams.length, rounds = []; const ids = r.shuffle(L.teams.map(t => t.id));
-    for (let k = 0; k < n - 1; k++) { const a = [ids[0]].concat(ids.slice(1).map((_, i) => ids[1 + (i + k) % (n - 1)])), g = []; for (let i = 0; i < n / 2; i++) g.push((k + i) % 2 ? [a[i], a[n - 1 - i]] : [a[n - 1 - i], a[i]]); rounds.push(g); }
+    for (let k = 0; k < n - 1; k++) { const a = [ids[0]].concat(ids.slice(1).map((_, i) => ids[1 + (i + k) % (n - 1)])), g = []; for (let i = 0; i < n / 2; i++) g.push((i ? i : k) % 2 ? [a[i], a[n - 1 - i]] : [a[n - 1 - i], a[i]]); rounds.push(g); }
     // 상대마다 144경기면 16번(3연전 넷, 2연전 둘), 72경기면 8번, 36경기면 4번
     L.sched = []; ({ 36: [2, 2], 72: [3, 2, 3], 144: [3, 3, 3, 3, 2, 2] })[L.set.len].forEach((ser, c) => { for (const g of rounds) for (let s = 0; s < ser; s++) L.sched.push(g.map(([a, h]) => c % 2 ? [h, a] : [a, h])); });
     L.day = 0; L.gd = 0; L.phase = 'season'; L.res = []; L.post = null; L.log = []; L.stand = [];

@@ -35,9 +35,12 @@
       G.mail(L, { k: 'offer', t: `${t.nick} 단장의 트레이드 제안`, b: `${josa(L.P[w].nm, '을', '를')} 데려가고 싶어 해요. ${t.plan === 'win' ? '올해 우승을 노리는 팀이에요.' : t.plan === 'build' ? '몇 년 뒤를 보고 젊은 선수를 모으는 팀이에요.' : ''}`, of: { t: t.id, give: [w], get: o.get }, till: L.day + Math.ceil(L.set.len / 12) + (L.co ? L.co.n : 0) });
     }
   };
+  // 컴퓨터 구단끼리는 이름값이 비슷한 선수만 맞바꿈: 팀의 간판 셋은 지키고, 지금 실력과 앞날을 함께 견줌
+  const fame = (L, p) => Math.max(G.val(L, p), G.val(L, p) * .35 + G.pot(p, L.base) * .65);
+  const face = (L, t) => t.ros.slice().sort(by(i => G.val(L, L.P[i]))).slice(0, 3);
   G.aiTrades = (L) => {
     if (!G.canTrade(L) || L.set.mode === 'mg' && L.rng.f() < .5) return; const r = L.rng, per = 3 / L.sched.length; if (L.teams.filter(t => !G.hum(L, t.id)).length < 2) return;
-    for (let k = 0; k < 11; k++) if (r.f() < per * 6) { const [a, b] = r.shuffle(L.teams.filter(t => !G.hum(L, t.id))).slice(0, 2); if (a.plan === b.plan && r.f() < .5) continue; const ga = r.pick(a.ros.filter(i => !L.P[i].fo && G.tval(L, L.P[i], a.plan) > 2) || []); if (!ga) continue; const va = G.tval(L, L.P[ga], a.plan), c = b.ros.filter(i => !L.P[i].fo && G.tval(L, L.P[i], a.plan) >= va * .97 && G.tval(L, L.P[ga], b.plan) >= G.tval(L, L.P[i], b.plan) * .97); if (!c.length) continue; const gb = r.pick(c); if (L.P[ga].pos === 'C' || L.P[gb].pos === 'C' || G.isP(L.P[ga]) !== G.isP(L.P[gb])) continue; if (G.room(L, a) + L.P[ga].ct.s - L.P[gb].ct.s < 0 || G.room(L, b) + L.P[gb].ct.s - L.P[ga].ct.s < 0) continue; G.doTrade(L, a.id, b.id, [ga], [gb]); return; }
+    for (let k = 0; k < 11; k++) if (r.f() < per * 6) { const [a, b] = r.shuffle(L.teams.filter(t => !G.hum(L, t.id))).slice(0, 2); if (a.plan === b.plan && r.f() < .5) continue; const fa = face(L, a), fb = face(L, b), ga = r.pick(a.ros.filter(i => !L.P[i].fo && !fa.includes(i) && G.tval(L, L.P[i], a.plan) > 2) || []); if (!ga) continue; const va = G.tval(L, L.P[ga], a.plan), wa = fame(L, L.P[ga]), c = b.ros.filter(i => !L.P[i].fo && !fb.includes(i) && Math.abs(fame(L, L.P[i]) - wa) <= 5 && Math.abs(G.val(L, L.P[i]) - G.val(L, L.P[ga])) <= 12 && G.tval(L, L.P[i], a.plan) >= va * .97 && G.tval(L, L.P[ga], b.plan) >= G.tval(L, L.P[i], b.plan) * .97); if (!c.length) continue; const gb = r.pick(c); if (L.P[ga].pos === 'C' || L.P[gb].pos === 'C' || G.isP(L.P[ga]) !== G.isP(L.P[gb])) continue; if (G.room(L, a) + L.P[ga].ct.s - L.P[gb].ct.s < 0 || G.room(L, b) + L.P[gb].ct.s - L.P[ga].ct.s < 0) continue; G.doTrade(L, a.id, b.id, [ga], [gb]); return; }
   };
 
   // --- 계약 협상 ---

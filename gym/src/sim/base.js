@@ -20,6 +20,7 @@ export const TAU = 0.62, VR = 7.9, VB = 7.7;
 export const CUT = { Field: 0.62, FieldFH: 0.64, FieldBH: 0.62, Receive: 0.42, CatchHigh: 0.56, JumpCatch: 0.70, Dive: 1.28, Stretch: 0.70, TagLow: 0.88, TagRun: 0.42, CatchSet: 0.2, PopUp: 0.3, Block: 0.6 };
 export const ZONE = { bottom: 0.5, top: 1.05 };
 
+export const stir = (n) => { for (let i = 0; i < 2; i++) n = Math.imul(n ^ n >>> 16, 0x45d9f3b); return (n ^ n >>> 16) >>> 0; };
 export function rng(seed = 1) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 
 // 주루 길: 홈에서부터 잰 거리 s와 바깥쪽으로 벗어난 거리 o → 자리와 방향. turn: 베이스를 돌아 나갈 때 모퉁이를 둥글게 도는 정도(0이면 곧장)

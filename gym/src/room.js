@@ -30,7 +30,7 @@ class Trainee extends Actor {
   limbTo(c, leg, f, q = null) { const s = this.a.solver, I = this.I, [u, w, l, e] = leg ? ['thigh_', 'thigh_tw_', 'shin_', 'foot_'] : ['uparm_', 'uparm_tw_', 'fore_', 'hand_'], H = I[e + c], p = s.pos(H, V()), r = s.quat(H, new THREE.Quaternion()), pole = s.bend(I[u + c], I[l + c], H, V()); if (q) r.premultiply(q); f(p); s.ik(this.P, I[u + c], I[w + c], I[l + c], H, p, pole, 1, r); }
   // 선수마다의 고유한 폼(js/form.js의 G.sty)을 바탕 동작 위에 얹음
   style(m, t, name, dt) {
-    const S = this.sty, s = this.a.solver, P = this.P, I = this.I, turn = (b, ax, a) => { if (Math.abs(a) > 1e-4) s.turn(P, I[b], qa.setFromAxisAngle(ax, a)); };
+    if (!(m.release && m.knee) && !(m.contact && m.launch)) return; const S = this.sty, s = this.a.solver, P = this.P, I = this.I, turn = (b, ax, a) => { if (Math.abs(a) > 1e-4) s.turn(P, I[b], qa.setFromAxisAngle(ax, a)); };
     if (m.release) {
       const k = m.knee, r = m.release, [a0, f0] = PB[name] || PB.Pitch_C, d = clamp((S.aa - a0) * Math.PI / 180, -0.5, 0.5) * win(t, r - 0.42, r - 0.1, r + 0.06, r + 0.32);
       turn('spine1', AY, d * 0.42); turn('neck', AY, -d * 0.3); turn('uparm_r', AY, d * 0.62);
@@ -101,7 +101,7 @@ export class Room {
     const R = new Room(); let n = 0; const step = (p) => p.then((v) => { onProgress?.(++n / 5); return v; });
     R.r = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance', stencil: false }); R.r.shadowMap.enabled = true; R.r.shadowMap.type = THREE.PCFShadowMap; R.canvas = canvas; R.scene = new THREE.Scene(); R.cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 1200);
     const [, clips, park] = await Promise.all([step(loadAthletes({ base, size: 1024, aniso: 4 })), step(loadClips(base + 'anim.txt')), step(Park.load({ base, quality, times: [time] }))]);
-    R.clips = clips; R.park = park; R.scene.add(park.group); R.props = await step(Props.load({ base, park })); R.scene.add(R.props.group); await step(park.setTime(time, R.r, R.scene)); if (park.net) park.net.visible = false; for (const o of park.group.children) if (/net/.test(o.name)) o.visible = false;
+    R.clips = clips; R.park = park; R.scene.add(park.group); R.props = await step(Props.load({ base, park })); R.scene.add(R.props.group); await step(park.setTime(time, R.r, R.scene)); park.fans?.show(false); if (park.net) park.net.visible = false; for (const o of park.group.children) if (/net/.test(o.name)) o.visible = false;
     R.pool = {}; R.trails = []; R.sweep = new Sweep(R.scene, '#ffd25c'); R.dots = new THREE.Group(); R.scene.add(R.dots); R.view = { az: 0, el: 0.2, d: 5, x: 0, y: 0, h: 1, f: 40 }; R.want = { ...R.view }; R.t = 0; R.on = true; return R;
   }
   size(w, h, dpr = 1) { this.w = w; this.h = h; Actor.view.h = h * dpr; this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }

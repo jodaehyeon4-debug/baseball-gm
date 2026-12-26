@@ -3,4 +3,5 @@
 - 걷기와 달리기 등: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - 몸 모형: MakeHuman (CC0). 3D 그리기: three.js r187 (MIT, `three/LICENSE`).
 - 글꼴: Black Han Sans, Graduate (OFL), Yellowtail (Apache 2.0).
-- 엔진과 야구장 모형은 「내가 뛴다」(baseball-Simulator_1)에서 가져옴.
+- 소리(`assets/sound.txt`): 방망이와 글러브 소리는 Kenney "RPG Audio", "Impact Sounds"와 rubberduck "100 CC0 SFX #2"(모두 CC0) 녹음을 섞어 만들었고, 관중 소리와 응원가는 전부 코드로 만든 소리.
+- 엔진과 야구장, 관중 모형은 「내가 뛴다」(baseball-Simulator_1)에서 가져옴.

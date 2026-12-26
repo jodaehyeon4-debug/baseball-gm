@@ -1,8 +1,9 @@
 // 야구장: 구운 관중석·지붕·조명탑·전광판, 하늘, 낮·노을·밤의 빛. 땅은 turf.js가 맡는다.
-import { bin } from './b64.js';
 import * as THREE from 'three';
 import { makeTurf } from './turf.js';
 import { picture } from './pic.js';
+import { Fans } from './fans.js';
+import { bin } from './b64.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rad = Math.PI / 180;
 // 경기장 방위(1루 쪽 0°, 3루 쪽 90°)와 높이각 → three 방향
@@ -94,7 +95,8 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 const canTex = (c, o = {}) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso || 4; if (o.repeatX) t.wrapS = THREE.RepeatWrapping; if (o.nomip) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } return t; };
 
 // 담장 광고(가상 상표)와 거리 숫자
-function adsTexture(k = 1) {
+// far: 바다 건너 리그이면 'mlb'나 'npb'. 영어 간판으로 바꾸고, 메이저리그는 거리를 피트로 적음
+function adsTexture(k = 1, far = null) {
   const W = 4096 * k, H = 512 * k, [c, g] = canvas(W, H), pw = W / 6, ph = H / 2; g.textAlign = 'center'; g.textBaseline = 'middle';
   const sq = pw / (7.3 * ph); // 실제 판은 7.3:1
   const F = (s, w = '') => `${w} ${s * k}px "Black Han Sans", SUIT, sans-serif`;
@@ -106,27 +108,33 @@ function adsTexture(k = 1) {
     ['#0f5132', () => { g.fillStyle = '#f7f3e3'; g.font = '140px "Black Han Sans"'; g.fillText('푸른숲 서점', 90, 8); g.beginPath(); g.moveTo(-600, -66); g.quadraticCurveTo(-540, -88, -480, -62); g.quadraticCurveTo(-420, -88, -360, -66); g.lineTo(-360, 66); g.quadraticCurveTo(-420, 46, -480, 74); g.quadraticCurveTo(-540, 46, -600, 66); g.closePath(); g.fill(); g.strokeStyle = '#0f5132'; g.lineWidth = 7; g.beginPath(); g.moveTo(-480, -62); g.lineTo(-480, 74); g.stroke(); }],
     ['#c8202f', () => { g.fillStyle = '#fff'; g.font = '146px "Black Han Sans"'; g.fillText('꿈나무 문구', 60, 8); g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 34 : 78, a = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(-540 + r * Math.cos(a), 4 + r * Math.sin(a)); } g.fill(); }],
   ];
+  const logo = (t, bg, ink, dot, sub) => [bg, () => { g.fillStyle = dot; g.beginPath(); g.arc(-640, 0, 62, 0, 7); g.fill(); g.fillStyle = bg; g.beginPath(); g.arc(-640, 0, 30, 0, 7); g.fill(); g.fillStyle = ink; g.font = 'italic 900 148px "Barlow Condensed", SUIT, sans-serif'; g.fillText(t, 20, 8); g.font = '700 46px "Barlow Condensed", SUIT, sans-serif'; g.fillStyle = dot; g.fillText(sub, 610, 40); }];
+  if (far) pan.splice(0, 6, logo('HARBOR AIR', '#0b2c5f', '#ffffff', '#7cc4ff', 'FLY HOME'), logo('BIG OAK COLA', '#b3141f', '#ffffff', '#ffd45e', 'ICE COLD'), logo('NORTHWIND', '#101418', '#ffffff', '#35c2a0', 'MOBILE'), logo('SUNNY FARMS', '#f6c22b', '#16331f', '#1f7a3a', 'FRESH'), logo('PIER 9 TOOLS', '#e8e4d8', '#22262b', '#d9541e', 'SINCE 1952'), logo('BLUE HERON', '#12506b', '#ffffff', '#f4a63a', 'BANK'));
   pan.forEach(([bg, f], i) => { g.save(); g.beginPath(); g.rect(i * pw, 0, pw, ph); g.clip(); g.fillStyle = bg; g.fillRect(i * pw, 0, pw, ph); g.translate((i + 0.5) * pw, ph / 2); g.scale(sq * k, k); g.strokeStyle = 'rgba(255,255,255,.16)'; f(); g.restore(); });
-  ['98', '120', '122', '120', '98'].forEach((s, i) => { g.save(); g.translate((i + 0.5) * pw, ph * 1.5); g.scale((pw / ph) / 2.15, 1); g.scale(k, k); g.font = '176px Graduate, serif'; g.lineJoin = 'round'; g.strokeStyle = '#0c2a20'; g.lineWidth = 22; g.strokeText(s, 0, 10); g.fillStyle = '#fff'; g.fillText(s, 0, 10); g.restore(); });
+  (far === 'mlb' ? ['322', '394', '400', '394', '322'] : ['98', '120', '122', '120', '98']).forEach((s, i) => { g.save(); g.translate((i + 0.5) * pw, ph * 1.5); g.scale((pw / ph) / 2.15, 1); g.scale(k, k); g.font = '176px Graduate, serif'; g.lineJoin = 'round'; g.strokeStyle = '#0c2a20'; g.lineWidth = 22; g.strokeText(s, 0, 10); g.fillStyle = '#fff'; g.fillText(s, 0, 10); g.restore(); });
   return canTex(c, { aniso: 8 });
 }
 
-function ribbonTexture() {
-  const [c, g] = canvas(2048, 88); const gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
-  g.textBaseline = 'middle'; g.font = '56px "Black Han Sans", sans-serif'; g.fillStyle = '#ffffff'; g.fillText('오늘도 즐겁게', 60, 47); g.fillStyle = '#ff8a4c'; g.fillText('야구', 474, 47); g.fillStyle = '#ffffff'; g.fillText('끝까지 응원해요', 590, 47);
-  g.fillStyle = '#ffd84d'; g.fillText('안전하고 즐거운 야구장', 1090, 47); g.fillStyle = '#e4572e'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(1740 + i * 30, 70); g.lineTo(1760 + i * 30, 18); g.lineTo(1774 + i * 30, 18); g.lineTo(1754 + i * 30, 70); g.fill(); }
-  return canTex(c, { repeatX: true, aniso: 8 });
+// 관중석 앞 띠 전광판. 맞붙는 두 팀이 바뀌면 다시 그림
+class Ribbon {
+  constructor() { [this.c, this.g] = canvas(2048, 88); this.tex = canTex(this.c, { repeatX: true, aniso: 8 }); this.draw('홈 팀', '원정 팀'); }
+  draw(home, away, far = null) {
+    const key = home + away + far; if (this.key === key) return; this.key = key; const g = this.g, gr = g.createLinearGradient(0, 0, 0, 88); gr.addColorStop(0, '#0a1f4f'); gr.addColorStop(1, '#123a86'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 88);
+    g.textBaseline = 'middle'; g.font = '56px "Black Han Sans", sans-serif'; g.fillStyle = '#ffffff'; const a = g.measureText(home).width, v = g.measureText('VS').width; g.fillText(home, 60, 47); g.fillStyle = '#ff8a4c'; g.fillText('VS', 88 + a, 47); g.fillStyle = '#ffffff'; g.fillText(away, 116 + a + v, 47);
+    g.fillStyle = '#ffd84d'; g.fillText({ mlb: 'LET’S PLAY BALL', npb: 'PLAY BALL, NIPPON' }[far] || '안전하고 즐거운 야구장', 1130, 47); g.fillStyle = '#e4572e'; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(1750 + i * 30, 70); g.lineTo(1770 + i * 30, 18); g.lineTo(1784 + i * 30, 18); g.lineTo(1764 + i * 30, 70); g.fill(); }
+    this.tex.needsUpdate = true;
+  }
 }
 
 // 전광판: 이닝별 점수, 볼·스트라이크·아웃, 투수·타자
 export class Board {
   constructor() { [this.c, this.g] = canvas(1248, 512); this.tex = canTex(this.c, { aniso: 8 }); this.draw({}); }
-  draw({ inning = 1, top = true, score = [0, 0], lines = [[], []], hits = [0, 0], b = 0, s = 0, o = 0, bases = [0, 0, 0], pitcher = '', batter = '', msg = '', teams = ['원정', '홈'] } = {}) {
+  draw({ inning = 1, top = true, score = [0, 0], lines = [[], []], hits = [0, 0], b = 0, s = 0, o = 0, bases = [0, 0, 0], pitcher = '', batter = '', msg = '', teams = ['원정', '홈'], colors = ['#8f1d2c', '#12305e'] } = {}) {
     const g = this.g, W = 1248, H = 512; g.fillStyle = '#05080f'; g.fillRect(0, 0, W, H);
     g.fillStyle = '#0c1b3a'; g.fillRect(12, 12, W - 24, 208); g.textBaseline = 'middle'; g.textAlign = 'center';
     g.fillStyle = '#8fb1ff'; g.font = '600 34px "Barlow Condensed", SUIT, sans-serif'; const X = (i) => 330 + i * 72;
     for (let i = 0; i < 9; i++) g.fillText(i + 1, X(i), 42); g.fillStyle = '#ffd84d'; ['R', 'H'].forEach((t, i) => g.fillText(t, 1010 + i * 96, 42));
-    [0, 1].forEach((k) => { const y = 98 + k * 74; g.fillStyle = k ? '#12305e' : '#8f1d2c'; g.fillRect(26, y - 31, 226, 62); g.fillStyle = '#fff'; g.font = '44px "Black Han Sans", sans-serif'; g.fillText(teams[k], 139, y + 3);
+    [0, 1].forEach((k) => { const y = 98 + k * 74; g.fillStyle = colors[k]; g.fillRect(26, y - 31, 226, 62); g.fillStyle = '#fff'; g.font = `${Math.min(44, 208 / [...teams[k]].length)}px "Black Han Sans", sans-serif`; g.fillText(teams[k], 139, y + 3);
       g.font = '600 52px "Barlow Condensed", sans-serif'; for (let i = 0; i < 9; i++) { const v = lines[k][i]; if (v === undefined) continue; const now = i + 1 === inning && (k === 0) === top; g.fillStyle = now ? '#ffd84d' : '#fff'; g.fillText(v, X(i), y + 2); }
       g.fillStyle = '#ffd84d'; g.font = '700 60px "Barlow Condensed", sans-serif'; g.fillText(score[k], 1010, y + 2); g.fillStyle = '#fff'; g.fillText(hits[k], 1106, y + 2); });
     // 아래: 투수·타자 이름, BSO, 주자
@@ -149,8 +157,8 @@ export class Park {
       bin(base + 'park.txt'), picture(base + 'seat.webp', { srgb: true, repeat: true, aniso: A }),
       P.skyTex(times[0]), makeTurf({ base, quality, u: P.u }),
     ]);
-    const hl = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), off = 8 + hl; P.head = H; P.board = new Board();
-    const maps = { seat, ads: adsTexture(quality > 0 ? 1 : 0.5), ribbon: ribbonTexture(), screen: P.board.tex };
+    const hl = new DataView(buf).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), off = 8 + hl; P.head = H; P.board = new Board(); P.ribbon_ = new Ribbon();
+    const maps = { seat, ads: adsTexture(quality > 0 ? 1 : 0.5), ribbon: P.ribbon_.tex, screen: P.board.tex };
     for (const [k, m] of Object.entries(H.mats)) {
       const g = new THREE.BufferGeometry(), p = new Int16Array(buf, off + m.pos, m.nv * 3), n = new Int8Array(buf, off + m.nor, m.nv * 4), c = new Uint8Array(buf, off + m.col, m.nv * 3), S = H.scale, pos = new Float32Array(m.nv * 3), nor = new Float32Array(m.nv * 3), col = new Float32Array(m.nv * 3), C = new THREE.Color();
       for (let i = 0; i < m.nv; i++) { pos[i * 3] = p[i * 3] * S; pos[i * 3 + 1] = p[i * 3 + 2] * S; pos[i * 3 + 2] = -p[i * 3 + 1] * S; nor[i * 3] = n[i * 4] / 127; nor[i * 3 + 1] = n[i * 4 + 2] / 127; nor[i * 3 + 2] = -n[i * 4 + 1] / 127; C.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, THREE.SRGBColorSpace); col[i * 3] = C.r; col[i * 3 + 1] = C.g; col[i * 3 + 2] = C.b; }
@@ -161,7 +169,7 @@ export class Park {
     }
     // 뒷그물의 기둥과 줄은 그물에 딸려 함께 숨겨지게 떼어 냄(중계 카메라 앞을 가리지 않게)
     { const g = P.solid.geometry, ix = g.index.array, c = new Uint8Array(buf, off + H.mats.solid.col, H.mats.solid.nv * 3), A1 = [], B1 = []; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 3; (c[v] === 0x3a && c[v + 1] === 0x40 && c[v + 2] === 0x48 ? B1 : A1).push(ix[i], ix[i + 1], ix[i + 2]); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(A1), 1)); const h = new THREE.BufferGeometry(); for (const k in g.attributes) h.setAttribute(k, g.attributes[k]); h.setIndex(B1); const o = new THREE.Mesh(h, P.solid.material); o.name = 'park-post'; o.matrixAutoUpdate = false; P.net.add(o); }
-    P.turf = turf; P.group.add(turf.group);
+    P.fans = new Fans(P.seat, P.u, LIGHT, { quality }); P.group.add(P.fans.mesh); P.turf = turf; P.group.add(turf.group);
     // 하늘
     P.sky = new THREE.Mesh(dome(), new THREE.ShaderMaterial({ vertexShader: SKYV, fragmentShader: SKYF, side: THREE.DoubleSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { tMap: { value: sky0 }, uGain: { value: 1 } } })); P.sky.frustumCulled = false; P.sky.renderOrder = 2; P.group.add(P.sky);
     // 불빛 번짐
@@ -201,8 +209,13 @@ export class Park {
   }
   // 가볍게: 비스듬히 멀어지는 땅과 의자의 무늬를 읽는 횟수를 줄임(올려 둔 그림은 그대로 두고 읽는 법만 바꿈)
   lite(v, r) {
-    const gl = r.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), n = v ? 2 : this.quality > 1 ? 8 : 4; if (!x) return;
+    this.fans?.lite(v); const gl = r.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), n = v ? 2 : this.quality > 1 ? 8 : 4; if (!x) return;
     for (const t of [...this.turf.sharp, this.seat.material.uniforms.tMap.value]) { t.anisotropy = n; const w = r.properties.get(t).__webglTexture; if (w) { r.state.bindTexture(gl.TEXTURE_2D, w); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, n); } }
   }
-  update(dt) { this.u.uT.value += dt; }
+  // 맞붙는 두 구단의 색과 이름을 관중과 띠 전광판에 옮김
+  clubs(home, away) {
+    const far = home.land || null; this.ribbon_?.draw(home.name, away.name, far); if (this.ads && (this.far_ || null) !== far) { this.far_ = far; const u = this.ads.material.uniforms.tMap, k = this.quality > 0 ? 1 : 0.5; u.value.dispose(); u.value = adsTexture(k, far); }
+    this.fans?.colors(home.c, away.c);
+  }
+  update(dt) { this.u.uT.value += dt; this.fans?.update(dt); }
 }

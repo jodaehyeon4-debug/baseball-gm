@@ -19,12 +19,14 @@
   };
 
   // --- 들어가고 나가기 ---
-  const load = async () => {
+  let ld = null; const load = () => (ld ||= load0().catch(e => { ld = null; throw e; }));
+  const load0 = async () => {
     if (R) return R; const bar = (f) => { const u = $g('.ld u'); if (u) u.style.width = 5 + f * 95 + '%'; };
     if (!document.getElementById('gymf')) { const l = document.createElement('link'); l.id = 'gymf'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Graduate&family=Yellowtail&display=swap'; document.head.append(l); await Promise.race([new Promise(o => { l.onload = l.onerror = o; }), new Promise(o => setTimeout(o, 4000))]); }
     await Promise.race([Promise.all(['40px Yellowtail', '40px Graduate', '40px "Black Han Sans"'].map(f => document.fonts.load(f, '가A1').catch(() => 0))), new Promise(o => setTimeout(o, 4000))]);
     const base = new URL('.', document.baseURI).href; M = await import(base + 'gym/src/room.js'); const c = document.createElement('canvas'); R = await M.Room.create({ canvas: c, base: base + 'gym/assets/', onProgress: bar }); return R;
   };
+  U.r3 = load; U.r3look = (p, away) => { const o = look(p); if (away) { const c = o.team; o.team = { ...c, id: c.id + 'a', jersey: c.main, pants: '#c6cad1', ink: '#ffffff', num: '#ffffff', edge: '#15171c' }; } return o; };
   A.gym = async (v) => {
     const L = U.L, p = L.P[v]; if (!p || p.inj) return; U.close(); G.snd.start(); const el = $('#gym'); if (Y && Y.busy) return;
     Y = { L, p, kind: G.kind(p), left: left(p), mode: 'see', t: 0, play: 1, rate: .5, pos: null, busy: 1, lines: 1, gh: 0, ck: null, view: null }; Y.sg = Y.left ? -1 : 1; if (!p.fm0) p.fm0 = { ...G.form(p) };
