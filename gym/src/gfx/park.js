@@ -45,7 +45,7 @@ const BODY = {
   vec3 c=vC; float d=smoothstep(60.,8.,vD);
   vec3 a=abs(vP); vec2 q=vUv*1.7; float nz=texture2D(tNoise,q*.31).r*.6+texture2D(tNoise,q*1.9).g*.4;
   if(vUv.y>7.9){ // 푹신한 벽: 판마다 부풀고 이음선은 어둡게
-    float f=fract(vUv.x),e=min(f,1.-f)*2.4,v=(vUv.y-8.)/.24; c*=mix(1.,.45+.55*smoothstep(0.,.035,e),smoothstep(140.,20.,vD));
+    float f=fract(vUv.x),e=min(f,1.-f)*2.4,v=(vUv.y-8.)/.24; if(vC.b>vC.r*2.&&vC.b>vC.g*1.5){ c=mix(vec3(.012,.075,.045),vec3(.62,.64,.58),smoothstep(.80,.815,v)*smoothstep(.885,.87,v)); c*=.8+.25*v; } c*=mix(1.,.45+.55*smoothstep(0.,.035,e),smoothstep(140.,20.,vD));
     c*=.90+.16*smoothstep(0.,.5,e)*(1.-.35*abs(v-.55)); c*=.94+.12*nz; }
   else c*=mix(1.,.86+.28*nz,.75);
   col=c*vL;`,

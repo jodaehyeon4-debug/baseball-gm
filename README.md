@@ -9,7 +9,9 @@ GitHub Pages나 내 컴퓨터에서 열면 저장은 그 브라우저에만 됩�
 ## 폴더
 - `js/` 게임. 셈은 `core, roster(실제 명단과 2026 기록), names(은퇴 선수와 외국인 선수 이름), players, form(폼과 구종 위력), ball(타구와 수비), game, league, office, story, staff(코치, 연구소, 군 복무)`, 화면은 `ui, screens, winter, lab(분석실), live, park, main`, 3D 훈련장과 직접 승부는 `gym, gymdata`, 함께 리그는 `coop`, 처음 안내는 `tut`
 - `gym/` 3D 엔진과 모형. `gym/src/cast.js`가 경기 중계(투구, 수비, 주루, 카메라, 소리), `js/cast3.js`가 그것을 경기 화면에 붙임. 느린 기기에서는 저절로 가볍게 하거나 2D로 돌아감
-- `test/` 시험. `node test/cal.mjs`는 리그 평균, 나머지 브라우저 시험은 Playwright가 필요하고 `~/gm`에 둔 것으로 봅니다.
+- `img/` 첫 화면과 구단 그림. 이 게임의 3D 야구장에서 `test/art.mjs all`로 찍고 `test/cutout.py`로 오려 냄. 화면 모양은 야구 기록지(푸른 줄 종이, 굵은 잉크 줄, 구단 색 천 표지)를 따름
+- `fonts/`, `licenses/` 제목 글꼴 Do Hyeon과 라이선스(OFL)
+- `test/` 시험. 모든 화면 찍기는 `shots.mjs`, `shots2.mjs`. `node test/cal.mjs`는 리그 평균, 나머지 브라우저 시험은 Playwright가 필요하고 `~/gm`에 둔 것으로 봅니다.
 
 ## 실제 이름을 쓴 것에 대하여
 학습용으로 만든 비상업 게임이고, KBO나 구단이 만들거나 허락한 것이 아닙니다. 명단은 2026년 12월 25일에 알려진 이적까지 담았고, 능력은 2026시즌 공개 기록(mykbostats.com)에서 셈한 어림값이며 연봉도 대부분 어림값입니다. 로고, 유니폼, 구장은 쓰지 않고 새로 그렸습니다. 게임에서 생기는 일은 모두 지어낸 것입니다.
